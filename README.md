@@ -1,7 +1,7 @@
 # lib
 
 The official weir module library: modules the weir project maintains,
-written in weir, one file each, tested and tagged.
+written in weir, tested and tagged.
 
 ## What this is
 
@@ -16,7 +16,9 @@ That picks the module's latest release and is the same as
 — the short spelling is sugar; weir expands it and does what `add
 module` always does. The module lands in `.weir/modules/semver.weir`,
 the lock (`.weir/lock.json`) records the raw URL at the full commit
-sha, and the script imports it:
+sha, and the script imports it. A module with parts
+(`modules/<name>.weir` plus files under `modules/<name>/`) lands whole
+in `.weir/modules/<name>/`; the import is the same:
 
 ```text
 import "weir:semver" as Semver
@@ -40,7 +42,8 @@ by sha, and update on purpose.
 
 Each module is versioned on its own: a release is a tag
 `<name>/v<semver>` (`semver/v0.1.0`, `yaml/v0.2.3`) on the commit
-that changes `modules/<name>.weir`, and the tag is the version. A
+that changes `modules/<name>.weir` or its parts, and the tag is the
+version. A
 tag names one module; there are no repo-wide tags.
 
 - `weir add module semver` vendors the latest stable release — the
