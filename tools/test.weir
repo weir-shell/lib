@@ -3,11 +3,13 @@
 //
 //     weir tools/test.weir
 //
-// Per module (modules/<name>.weir): weir check, weir fmt --check,
-// no `import` line (a library module is self-contained), and a
-// tests/<name>.weir. Per test: weir check, then the test itself exits 0.
-// A test without a module is an orphan. One line per check; the red
-// count fails the run.
+// Per module (modules/<name>.weir, and its parts under modules/<name>/
+// when it has any): weir check, weir fmt --check, the import rule (the
+// entry imports only its own parts, a part only files beside or below
+// it), and a test — tests/<name>.weir or files under tests/<name>/. Per
+// test: weir check, then the test itself exits 0. A test or a parts
+// directory without its module is an orphan. One line per check; the
+// red count fails the run.
 
 let root = Self.scriptPath |> Path.dir |> Path.dir
 
@@ -18,38 +20,87 @@ let verdict r =
     else
         Some (r.stderr |> Seq.append r.stdout |> Str.join " | ")
 
-let importLines m =
-    File.read m
+// every import in a file, as (line number, path)
+let importsOf file =
+    File.read file
     |> Seq.indexed
-    |> Seq.where (fun (_, l) -> Str.startsWith "import " (Str.trimStart l))
-    |> Seq.map (fun (i, _) -> show (i + 1))
+    |> Seq.choose (fun (i, l) ->
+        match l with
+        | Regex @"^\s*import\s+""([^""]*)""" p -> Some (i + 1, p)
+        | _ -> None)
     |> Seq.freeze
+
+let climbs p = p |> Str.split "/" |> Seq.exists (fun seg -> seg == "..")
+
+// the entry reaches into its own directory only: "./<name>/…" or "<name>/…"
+let entryImportOk n p =
+    (Str.startsWith $"./{n}/" p || Str.startsWith $"{n}/" p) && not (climbs p)
+
+// a part stays beside or below itself, so it never leaves modules/<name>/
+let partImportOk p =
+    not (Str.startsWith "weir:" p) && not (Str.startsWith "/" p) && not (climbs p)
+
+let importVerdict ok why file =
+    let bad = importsOf file |> Seq.where (fun (_, p) -> not (ok p)) |> Seq.freeze
+
+    if Seq.isEmpty bad then
+        None
+    else
+        let shown = bad |> Seq.map (fun (i, p) -> $"line {i} \"{p}\"") |> Str.join ", "
+        Some $"{shown} — {why}"
+
+let fileRows file =
+    let chk = weir check $file | complete
+    let fmt = weir fmt --check $file | complete
+    [ ($"check {file}", verdict chk); ($"fmt {file}", verdict fmt) ]
+
+let testsOf n =
+    let one = $"tests/{n}.weir"
+    let many = Path.glob $"tests/{n}/*.weir" |> Seq.freeze
+    if File.exists one then Seq.append [one] many |> Seq.freeze else many
 
 let moduleRows m =
     let n = Path.stem m
-    let chk = weir check $m | complete
-    let fmt = weir fmt --check $m | complete
-    let imports = importLines m
+    let parts = Path.glob $"modules/{n}/**/*.weir" |> Seq.freeze
 
     let contained =
-        if Seq.isEmpty imports then
-            None
-        else
-            Some $"imports at line {imports |> Str.join ", "} — a library module imports nothing, not weir: and not a relative file"
+        importVerdict
+            (entryImportOk n)
+            $"a module imports only its own parts (\"./{n}/…\"), never weir: and never another module"
+            m
 
     let tested =
-        if File.exists $"tests/{n}.weir" then
-            None
+        if Seq.isEmpty (testsOf n) then
+            Some $"no tests/{n}.weir and nothing under tests/{n}/ — every module ships its test"
         else
-            Some $"no tests/{n}.weir — every module ships its test"
+            None
 
-    [ ($"check {m}", verdict chk)
-      ($"fmt {m}", verdict fmt)
-      ($"self-contained {m}", contained)
-      ($"test for {m}", tested) ]
+    let partRows part =
+        let stays =
+            importVerdict partImportOk $"a part imports only files beside or below it in modules/{n}/" part
+
+        Seq.append (fileRows part) [ ($"contained {part}", stays) ]
+
+    [ ($"self-contained {m}", contained); ($"test for {m}", tested) ]
+    |> Seq.append (fileRows m)
+    |> Seq.append (parts |> Seq.collect partRows)
+
+// a parts directory whose entry file is gone
+let orphanParts dir =
+    let n = dir |> Path.dir |> Path.fileName
+
+    if File.exists $"modules/{n}.weir" then
+        []
+    else
+        [ ($"module for modules/{n}/", Some $"orphan: no modules/{n}.weir") ]
+
+// a test names its module by its file (tests/<name>.weir) or its directory
+let moduleOfTest t =
+    let parent = t |> Path.dir |> Path.fileName
+    if parent == "tests" then Path.stem t else parent
 
 let testRows t =
-    let n = Path.stem t
+    let n = moduleOfTest t
 
     if File.exists $"modules/{n}.weir" then
         let chk = weir check $t | complete
@@ -62,10 +113,12 @@ within cd root
     let ver = weir --version | line
     print $"weir {ver}"
     let modules = Path.glob "modules/*.weir" |> Seq.freeze
-    let tests = Path.glob "tests/*.weir" |> Seq.freeze
+    let tests = Path.glob "tests/*.weir" |> Seq.append (Path.glob "tests/*/*.weir") |> Seq.freeze
+    let partDirs = Path.glob "modules/*/" |> Seq.freeze
 
     let rows =
         (tests |> Seq.collect testRows)
+        |> Seq.append (partDirs |> Seq.collect orphanParts)
         |> Seq.append (modules |> Seq.collect moduleRows)
         |> Seq.freeze
 
