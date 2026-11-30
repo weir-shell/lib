@@ -37,7 +37,7 @@ enforce, stated here so an author never discovers it at a user's
 - **A name weir can vendor bare.** The derived alias (the name
   capitalised) must not be a builtin module: `retry`, `graph`, `tree`,
   `poll`, `log`, `seq`, `str`, `args`, `bytes`, `color`, `dir`,
-  `duration`, `env`, `file`, `float`, `frontier`, `http`, `instant`,
+  `diff`, `duration`, `env`, `file`, `float`, `frontier`, `http`, `instant`,
   `json`, `map`, `net`, `option`, `path`, `plan`, `proc`, `result`,
   `secret`, `self`, `server`, `size`, `table`, `term`, `uuid`, `yaml`
   are taken — weir refuses the bare add with "derives the alias

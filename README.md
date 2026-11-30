@@ -37,6 +37,7 @@ by sha, and update on purpose.
 | name | since | what |
 |---|---|---|
 | semver | semver/v0.1.0 | weir ≥ v0.0.79. Semantic Versioning 2.0.0: `parse`/`tryParse`, `toString`, `isPrerelease`, `core`, `bumpMajor`/`bumpMinor`/`bumpPatch`; `[<Ord n>]` on the key — `Seq.sort`, `<`, `min`/`max` follow the spec's precedence, build metadata rides the record unnumbered |
+| test | test/v0.1.0 | weir ≥ v0.0.104. Assertions and named cases for test scripts: `equal` (a diff of every difference, sequences included), `ok`, `raises`, `case`, `report`. A failing case carries the line of the test that failed; under `weir test` each case is reported through `WEIR_TEST_REPORT`, and `--only` selects cases by name |
 
 ## Versions
 
