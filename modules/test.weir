@@ -54,7 +54,7 @@ let site raised =
 // a path below the working directory is shown from there
 let shown file =
     let base = $"{pwd}/"
-    if Str.startsWith base file then Str.sub (Str.length base) (Str.length file - Str.length base) file else file
+    if Str.startsWith base file then file[Str.length base..] else file
 
 let reported outcome =
     match Env.get "WEIR_TEST_REPORT" with
