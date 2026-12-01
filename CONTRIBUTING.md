@@ -46,8 +46,9 @@ enforce, stated here so an author never discovers it at a user's
   hyphen, no dot). The list is checked because a future builtin could
   take a name the library already uses; the long spelling would still
   work, but the bare one would not.
-- **A test: `tests/<name>.weir`, or several files under
-  `tests/<name>/`.** A test imports the entry
+- **A test: `tests/<name>.test.weir`, or several `*.test.weir` files
+  under `tests/<name>/`.** The `.test.weir` name is what `weir test`
+  runs; any other file under `tests/` is a fixture. A test imports the entry
   (`import "../modules/<name>.weir" as X`, one more `../` from the
   directory), asserts with `fail`, and exits 0 on green. Every file
   must be `weir check` clean and `weir fmt --check` clean.
@@ -81,5 +82,6 @@ runs `weir check` and `weir fmt --check` on every module, part and
 test, rejects an import that leaves the module, a module without a
 test, and a test or a parts directory without its module, then runs
 each test. It prints one line per
-check and fails with the red count. `weir tools/tag-check.weir --tag
+check and fails with the red count. `weir test` alone runs just the
+tests, which is the quick loop while writing a module. `weir tools/tag-check.weir --tag
 semver/v0.1.1` checks a release tag before it is pushed.

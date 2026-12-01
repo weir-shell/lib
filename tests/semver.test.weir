@@ -1,5 +1,5 @@
 #!/usr/bin/env weir
-// tests/semver.weir — the library runner runs it; exit 0 is the pass
+// tests/semver.test.weir — `weir test` and the library runner run it; exit 0 is the pass
 import "../modules/semver.weir" as SemVer
 
 let expect name got want =

@@ -6,7 +6,8 @@
 // Per module (modules/<name>.weir, and its parts under modules/<name>/
 // when it has any): weir check, weir fmt --check, the import rule (the
 // entry imports only its own parts, a part only files beside or below
-// it), and a test — tests/<name>.weir or files under tests/<name>/. Per
+// it), and a test — tests/<name>.test.weir or *.test.weir files under
+// tests/<name>/, the names `weir test` runs. Per
 // test: weir check, then the test itself exits 0. A test or a parts
 // directory without its module is an orphan. One line per check; the
 // red count fails the run.
@@ -55,8 +56,8 @@ let fileRows file =
     [ ($"check {file}", verdict chk); ($"fmt {file}", verdict fmt) ]
 
 let testsOf n =
-    let one = $"tests/{n}.weir"
-    let many = Path.glob $"tests/{n}/*.weir" |> Seq.freeze
+    let one = $"tests/{n}.test.weir"
+    let many = Path.glob $"tests/{n}/*.test.weir" |> Seq.freeze
     if File.exists one then Seq.append [one] many |> Seq.freeze else many
 
 let moduleRows m =
@@ -71,7 +72,7 @@ let moduleRows m =
 
     let tested =
         if Seq.isEmpty (testsOf n) then
-            Some $"no tests/{n}.weir and nothing under tests/{n}/ — every module ships its test"
+            Some $"no tests/{n}.test.weir and no *.test.weir under tests/{n}/ — every module ships its test"
         else
             None
 
@@ -94,10 +95,10 @@ let orphanParts dir =
     else
         [ ($"module for modules/{n}/", Some $"orphan: no modules/{n}.weir") ]
 
-// a test names its module by its file (tests/<name>.weir) or its directory
+// a test names its module by its file (tests/<name>.test.weir) or its directory
 let moduleOfTest t =
     let parent = t |> Path.dir |> Path.fileName
-    if parent == "tests" then Path.stem t else parent
+    if parent == "tests" then Path.stem (Path.stem t) else parent
 
 let testRows t =
     let n = moduleOfTest t
@@ -113,7 +114,7 @@ within cd root
     let ver = weir --version | line
     print $"weir {ver}"
     let modules = Path.glob "modules/*.weir" |> Seq.freeze
-    let tests = Path.glob "tests/*.weir" |> Seq.append (Path.glob "tests/*/*.weir") |> Seq.freeze
+    let tests = Path.glob "tests/*.test.weir" |> Seq.append (Path.glob "tests/*/*.test.weir") |> Seq.freeze
     let partDirs = Path.glob "modules/*/" |> Seq.freeze
 
     let rows =
