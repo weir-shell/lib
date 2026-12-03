@@ -1,9 +1,8 @@
 #!/usr/bin/env weir
 // tests/semver.test.weir — `weir test` and the library runner run it; exit 0 is the pass
 import "../modules/semver.weir" as SemVer
-
-let expect name got want =
-    if got <> want then fail $"{name}: got {got}, want {want}"
+import "../modules/assert.weir" as Assert
+import "../modules/test.weir" as Test
 
 // parse and render round-trip, build metadata included
 let table = [
@@ -24,28 +23,28 @@ let table = [
     "1.0.0-beta+exp.sha.5114f85"
     "1.2.3-rc.1+exp.sha"
 ]
-for s in table do expect $"round-trip {s}" (SemVer.toString (SemVer.parse s)) s
+let roundTrip () =
+    for s in table do SemVer.toString (SemVer.parse s) |> Assert.equal s
 
-let v = SemVer.parse "1.2.3-beta.4"
-expect "major" v.major 1
-expect "minor" v.minor 2
-expect "patch" v.patch 3
-expect "isPrerelease" (SemVer.isPrerelease v) true
-expect "isPrerelease release" (SemVer.isPrerelease (SemVer.parse "1.2.3")) false
+let parts () =
+    let v = SemVer.parse "1.2.3-beta.4"
+    (v.major, v.minor, v.patch) |> Assert.equal (1, 2, 3)
+    SemVer.isPrerelease v |> Assert.equal true
+    SemVer.isPrerelease (SemVer.parse "1.2.3") |> Assert.equal false
 
 // build metadata: kept in the value, ignored for precedence (§10) — the
 // same precedence, not the same value
-expect "build" (SemVer.parse "1.0.0+20130313144700").build (Some "20130313144700")
-expect "build with dash" (SemVer.parse "1.0.0-beta+exp.sha.5114f85").build (Some "exp.sha.5114f85")
-expect "no build" (SemVer.parse "1.0.0").build None
-let ba = SemVer.parse "1.0.0+a"
-let bb = SemVer.parse "1.0.0+b"
-expect "same precedence: not <" (ba < bb) false
-expect "same precedence: not >" (bb < ba) false
-expect "same precedence: <=" (ba <= bb && bb <= ba) true
-expect "not ==" (ba == bb) false
-expect "sort keeps input order" ([bb; ba] |> Seq.sort |> Seq.map SemVer.toString |> Str.join " ") "1.0.0+b 1.0.0+a"
-expect "min is the first" (Seq.min [bb; ba] |> SemVer.toString) "1.0.0+b"
+let build () =
+    (SemVer.parse "1.0.0+20130313144700").build |> Assert.equal (Some "20130313144700")
+    (SemVer.parse "1.0.0-beta+exp.sha.5114f85").build |> Assert.equal (Some "exp.sha.5114f85")
+    (SemVer.parse "1.0.0").build |> Assert.equal None
+    let ba = SemVer.parse "1.0.0+a"
+    let bb = SemVer.parse "1.0.0+b"
+    Assert.that "neither is below the other" (not (ba < bb) && not (bb < ba))
+    Assert.that "each is <= the other" (ba <= bb && bb <= ba)
+    Assert.that "they are not the same value" (ba <> bb)
+    [bb; ba] |> Seq.sort |> Seq.map SemVer.toString |> Assert.equal ["1.0.0+b"; "1.0.0+a"]
+    Seq.min [bb; ba] |> SemVer.toString |> Assert.equal "1.0.0+b"
 
 // precedence: the spec's own list (semver.org §11), ascending
 let spec = [
@@ -58,61 +57,70 @@ let spec = [
     "1.0.0-rc.1"
     "1.0.0"
 ]
-let versions = spec |> Seq.map SemVer.parse |> Seq.freeze
-let shuffled = [versions[7]; versions[2]; versions[5]; versions[0]; versions[6]; versions[1]; versions[4]; versions[3]]
-let sorted = shuffled |> Seq.sort |> Seq.map SemVer.toString
-if not (Seq.equal sorted spec) then fail $"sort: {sorted}"
-versions
+let specOrder () =
+    let versions = spec |> Seq.map SemVer.parse |> Seq.freeze
+    let shuffled = [versions[7]; versions[2]; versions[5]; versions[0]; versions[6]; versions[1]; versions[4]; versions[3]]
+    shuffled |> Seq.sort |> Seq.map SemVer.toString |> Assert.equal spec
+    versions
     |> Seq.pairwise
-    |> Seq.iter (fun (a, b) -> if not (a < b) then fail $"order: {SemVer.toString a} < {SemVer.toString b}")
-expect "min" (Seq.min versions |> SemVer.toString) "1.0.0-alpha"
-expect "max" (Seq.max versions |> SemVer.toString) "1.0.0"
+    |> Seq.iter (fun (a, b) -> Assert.that $"{SemVer.toString a} < {SemVer.toString b}" (a < b))
+    Seq.min versions |> SemVer.toString |> Assert.equal "1.0.0-alpha"
+    Seq.max versions |> SemVer.toString |> Assert.equal "1.0.0"
 
 // the core orders numerically; a prerelease sits below its release only
-let more =
+let coreOrder () =
     ["2.0.0-0"; "1.10.0"; "1.0.1-alpha"; "1.0.0"; "1.9.0"; "1.0.0-rc.1"; "1.0.0-alpha.1"; "1.0.0-alpha-1"]
     |> Seq.map SemVer.parse
     |> Seq.sort
     |> Seq.map SemVer.toString
-let moreWant = ["1.0.0-alpha.1"; "1.0.0-alpha-1"; "1.0.0-rc.1"; "1.0.0"; "1.0.1-alpha"; "1.9.0"; "1.10.0"; "2.0.0-0"]
-if not (Seq.equal more moreWant) then fail $"sort: {more}"
+    |> Assert.equal ["1.0.0-alpha.1"; "1.0.0-alpha-1"; "1.0.0-rc.1"; "1.0.0"; "1.0.1-alpha"; "1.9.0"; "1.10.0"; "2.0.0-0"]
 
 // bumps clear the lower parts, the prerelease and the build metadata;
 // core is the release
-let pre = SemVer.parse "1.2.3-rc.1+exp.sha"
-expect "bumpMajor" (SemVer.toString (SemVer.bumpMajor pre)) "2.0.0"
-expect "bumpMinor" (SemVer.toString (SemVer.bumpMinor pre)) "1.3.0"
-expect "bumpPatch" (SemVer.toString (SemVer.bumpPatch pre)) "1.2.4"
-expect "core" (SemVer.toString (SemVer.core pre)) "1.2.3"
-expect "core of release" (SemVer.core (SemVer.parse "1.2.3")) (SemVer.parse "1.2.3")
+let bumps () =
+    let pre = SemVer.parse "1.2.3-rc.1+exp.sha"
+    SemVer.toString (SemVer.bumpMajor pre) |> Assert.equal "2.0.0"
+    SemVer.toString (SemVer.bumpMinor pre) |> Assert.equal "1.3.0"
+    SemVer.toString (SemVer.bumpPatch pre) |> Assert.equal "1.2.4"
+    SemVer.toString (SemVer.core pre) |> Assert.equal "1.2.3"
+    SemVer.core (SemVer.parse "1.2.3") |> Assert.equal (SemVer.parse "1.2.3")
 
 // refusals, byte-pinned; tryParse is None for each
 let refuses s want =
-    match SemVer.parse s |> try result with
-    | Ok v -> fail $"'{s}' parsed as {SemVer.toString v}; want the refusal: {want}"
-    | Error msg -> expect $"refusal '{s}'" msg want
-    expect $"tryParse '{s}'" (SemVer.tryParse s) None
-refuses "" "empty version"
-refuses "1.2" "'1.2' is not MAJOR.MINOR.PATCH"
-refuses "1.2.3.4" "'1.2.3.4' is not MAJOR.MINOR.PATCH"
-refuses "v1.2.3" "major 'v1' is not a number"
-refuses "1.2.3 " "patch '3 ' is not a number"
-refuses "01.2.3" "major '01' has a leading zero"
-refuses "1.02.3" "minor '02' has a leading zero"
-refuses "1.2.03" "patch '03' has a leading zero"
-refuses "1.2.-3" "patch '' is not a number"
-refuses "1.2.3-" "prerelease: empty identifier"
-refuses "1.2.3-alpha..1" "prerelease: empty identifier"
-refuses "1.2.3-alpha.01" "prerelease: numeric identifier '01' has a leading zero"
-refuses "1.2.3-al_pha" "prerelease: identifier 'al_pha' has a character outside [0-9A-Za-z-]"
-refuses "1.2.3-ä" "prerelease: identifier 'ä' has a character outside [0-9A-Za-z-]"
-refuses "1.2.3+" "build: empty identifier"
-refuses "1.2.3+a..b" "build: empty identifier"
-refuses "1.2.3+a_b" "build: identifier 'a_b' has a character outside [0-9A-Za-z-]"
-// the width limit: 18 digits parse, 19 refuse — core and prerelease alike
-refuses "1234567890123456789.0.0" "major '1234567890123456789' is longer than 18 digits"
-refuses "1.0.0-1234567890123456789" "prerelease: numeric identifier '1234567890123456789' is longer than 18 digits"
-expect "18-digit prerelease" (SemVer.tryParse "1.0.0-123456789012345678" |> Option.map SemVer.toString) (Some "1.0.0-123456789012345678")
-expect "tryParse ok" (SemVer.tryParse "1.2.3" |> Option.map SemVer.toString) (Some "1.2.3")
+    Assert.raises (fun () -> SemVer.parse s) |> Assert.equal want
+    SemVer.tryParse s |> Assert.equal None
 
-print "semver: ok"
+let refusals () =
+    refuses "" "empty version"
+    refuses "1.2" "'1.2' is not MAJOR.MINOR.PATCH"
+    refuses "1.2.3.4" "'1.2.3.4' is not MAJOR.MINOR.PATCH"
+    refuses "v1.2.3" "major 'v1' is not a number"
+    refuses "1.2.3 " "patch '3 ' is not a number"
+    refuses "01.2.3" "major '01' has a leading zero"
+    refuses "1.02.3" "minor '02' has a leading zero"
+    refuses "1.2.03" "patch '03' has a leading zero"
+    refuses "1.2.-3" "patch '' is not a number"
+    refuses "1.2.3-" "prerelease: empty identifier"
+    refuses "1.2.3-alpha..1" "prerelease: empty identifier"
+    refuses "1.2.3-alpha.01" "prerelease: numeric identifier '01' has a leading zero"
+    refuses "1.2.3-al_pha" "prerelease: identifier 'al_pha' has a character outside [0-9A-Za-z-]"
+    refuses "1.2.3-ä" "prerelease: identifier 'ä' has a character outside [0-9A-Za-z-]"
+    refuses "1.2.3+" "build: empty identifier"
+    refuses "1.2.3+a..b" "build: empty identifier"
+    refuses "1.2.3+a_b" "build: identifier 'a_b' has a character outside [0-9A-Za-z-]"
+    // the width limit: 18 digits parse, 19 refuse — core and prerelease alike
+    refuses "1234567890123456789.0.0" "major '1234567890123456789' is longer than 18 digits"
+    refuses "1.0.0-1234567890123456789" "prerelease: numeric identifier '1234567890123456789' is longer than 18 digits"
+    SemVer.tryParse "1.0.0-123456789012345678" |> Option.map SemVer.toString |> Assert.equal (Some "1.0.0-123456789012345678")
+    SemVer.tryParse "1.2.3" |> Option.map SemVer.toString |> Assert.equal (Some "1.2.3")
+
+[
+    Test.case "parse and render round-trip, build metadata included" roundTrip
+    Test.case "the parts of a version" parts
+    Test.case "build metadata is kept and ignored for precedence" build
+    Test.case "the spec's own precedence list" specOrder
+    Test.case "the core orders numerically" coreOrder
+    Test.case "bumps and core" bumps
+    Test.case "refusals and the width limit" refusals
+]
+|> Test.run

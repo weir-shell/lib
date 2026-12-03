@@ -1,0 +1,22 @@
+#!/usr/bin/env weir
+// tests/assert.test.weir — `weir test` and the library runner run it; exit 0 is the pass
+import "../modules/assert.weir" as Assert
+
+type V = { major: int; tags: seq<string> }
+
+let expect name got want =
+    if got <> want then fail $"{name}: got {got}, want {want}"
+
+// equal passes on the same value, sequences included
+Assert.equal { major = 1; tags = ["a"] } { major = 1; tags = ["a"] }
+
+// and raises with the path of each difference
+let diff = Assert.raises (fun () -> { major = 1; tags = ["a"; "c"] } |> Assert.equal { major = 1; tags = ["a"; "b"] })
+expect "equal's message" diff "not equal:\n- .tags[1]: \"b\"\n+ .tags[1]: \"c\""
+
+// that raises its reason
+expect "that" (Assert.raises (fun () -> Assert.that "must hold" (1 > 2))) "must hold"
+Assert.that "holds" (2 > 1)
+
+// raises itself raises when nothing was raised
+expect "raises" (Assert.raises (fun () -> Assert.raises (fun () -> 1))) "expected a raise, and nothing was raised"
