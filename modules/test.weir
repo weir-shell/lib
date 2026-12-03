@@ -56,7 +56,7 @@ let site raised =
 let shown file = Path.relativeTo pwd file
 
 let reported outcome =
-    match Env.get "WEIR_TEST_REPORT" with
+    match $WEIR_TEST_REPORT |> try with
     | None -> ()
     | Some report ->
         let line =
@@ -81,7 +81,7 @@ let case: string -> (unit -> unit) -> Option<Outcome>
 
 let case name body =
     let wanted =
-        match Env.get "WEIR_TEST_ONLY" with
+        match $WEIR_TEST_ONLY |> try with
         | Some only -> Str.contains only name
         | None -> true
     if not wanted then
@@ -103,7 +103,7 @@ let report: seq<Option<Outcome>> -> unit
 
 let report cases =
     let outcomes = cases |> Seq.choose id |> Seq.freeze
-    if Env.get "WEIR_TEST_REPORT" |> Option.isNone then
+    if $WEIR_TEST_REPORT |> try |> Option.isNone then
         for o in outcomes do
             match o.failure with
             | None -> print $"ok    {o.name}"
