@@ -66,14 +66,14 @@ expect "mask" (printed actions ["Github.mask (Secret.of \"s3cret\")"]) ["::add-m
 within tmp dir
     let file name = Path.combine dir name
     let overlay = [
-        Env.pair "GITHUB_ACTIONS" "true"
-        Env.pair "GITHUB_OUTPUT" (file "out")
-        Env.pair "GITHUB_ENV" (file "env")
-        Env.pair "GITHUB_PATH" (file "path")
-        Env.pair "GITHUB_STEP_SUMMARY" (file "sum")
-        Env.pair "GITHUB_REPOSITORY" "weir-shell/lib"
-        Env.pair "GITHUB_SHA" "abc123"
-    ]
+        "GITHUB_ACTIONS", "true"
+        "GITHUB_OUTPUT", (file "out")
+        "GITHUB_ENV", (file "env")
+        "GITHUB_PATH", (file "path")
+        "GITHUB_STEP_SUMMARY", (file "sum")
+        "GITHUB_REPOSITORY", "weir-shell/lib"
+        "GITHUB_SHA", "abc123"
+    ] |> Env.ofPairs
     within env overlay
         expect "isActions" (Github.isActions ()) true
         let ctx = Github.context ()
