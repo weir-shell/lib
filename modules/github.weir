@@ -36,8 +36,18 @@ let pure escaped text =
 let pure property text =
     escaped text |> Str.replace ":" "%3A" |> Str.replace "," "%2C"
 
+// the only place a workflow command is assembled
+let pure command name props message =
+    let head =
+        if Seq.isEmpty props then
+            name
+        else
+            let rendered = props |> Seq.map (fun (k, v) -> k + "=" + property v) |> Str.join ","
+            $"{name} {rendered}"
+    $"::{head}::{escaped message}"
+
 let annotate level message =
-    if isActions () then print $"::{level}::{escaped message}" else printerr $"{level}: {message}"
+    if isActions () then print (command level [] message) else printerr $"{level}: {message}"
 
 /// An error annotation on the run (plain `error: …` on stderr outside
 /// Actions). It does not fail the script: raise or `exit` for that.
@@ -64,7 +74,8 @@ let workspacePath file =
 
 let annotateAt level at message =
     if isActions () then
-        print $"::{level} file={property (workspacePath at.file)},line={at.line},col={at.col}::{escaped message}"
+        let props = [("file", workspacePath at.file); ("line", $"{at.line}"); ("col", $"{at.col}")]
+        print (command level props message)
     else
         printerr $"{at.file}:{at.line}:{at.col}: {level}: {message}"
 
@@ -91,17 +102,21 @@ let group: string -> (unit -> 'a) -> 'a
 let group title body =
     if isActions () then
         within
-            print $"::group::{escaped title}"
+            print (command "group" [] title)
             body ()
         always
-            print "::endgroup::"
+            print (command "endgroup" [] "")
     else
         body ()
 
 // name=value for $GITHUB_OUTPUT and $GITHUB_ENV: a value of several
-// lines needs the delimiter form, and the delimiter must not occur in it
+// lines needs the delimiter form, and the delimiter must not occur in
+// it; a name that could start a second assignment is refused
 let assignment name value =
-    if not (Str.contains "\n" value) then
+    let breaks text = Str.contains "\n" text || Str.contains "\u{d}" text
+    if Str.isEmpty name || Str.contains "=" name || Str.contains "<<" name || breaks name then
+        fail $"not a name for a step output or a variable: '{name}'"
+    if not (breaks value) then
         [$"{name}={value}"]
     else
         let mark = $"weir_{Uuid.v4 ()}"
@@ -111,12 +126,14 @@ let appendTo variable lines =
     variable |> Option.iter(fun file -> lines |> File.append file)
 
 /// Sets a step output, read by later steps as
-/// `steps.<id>.outputs.<name>`. Nothing happens outside Actions.
+/// `steps.<id>.outputs.<name>`. Nothing happens outside Actions. A
+/// name that is empty or holds `=`, `<<` or a line break is a raise.
 let output: string -> string -> unit
 
 let output name value = assignment name value |> appendTo ($GITHUB_OUTPUT |> try)
 
-/// Sets an environment variable for the job's later steps.
+/// Sets an environment variable for the job's later steps. The name
+/// is held to the same rule as an output's.
 let exportEnv: string -> string -> unit
 
 let exportEnv name value = assignment name value |> appendTo ($GITHUB_ENV |> try)
@@ -134,7 +151,7 @@ let summary lines = lines |> appendTo ($GITHUB_STEP_SUMMARY |> try)
 /// Hides a secret's value in everything the job logs from here on.
 let mask: Secret -> unit
 
-let mask secret = if isActions () then print $"::add-mask::{escaped (Secret.reveal secret)}"
+let mask secret = if isActions () then print (command "add-mask" [] (Secret.reveal secret))
 
 // one line of `weir test --json`: a case, a file's own result, or the
 // closing summary (every field the others lack is absent)
@@ -146,6 +163,24 @@ type TestLine = {
     at: Option<RaisedAt>
 }
 
+// a failing line, with the place to annotate when the line names one
+type Failure = { what: string; at: Option<RaisedAt> }
+
+let pure failure l =
+    if l.ok == Some false then
+        let message = l.message |> Option.defaultValue "failed"
+        let what =
+            match l.name with
+            | Some name -> $"{name}: {message}"
+            | None -> message
+        let at =
+            match l.at with
+            | Some at -> Some at
+            | None -> l.file |> Option.map (fun file -> { file = file; line = 1; col = 1 })
+        Some { what = what; at = at }
+    else
+        None
+
 /// Turns the lines of `weir test --json` into error annotations, one
 /// per failure, at the failing line when the test reported one.
 /// Returns the number of failures.
@@ -156,15 +191,10 @@ let annotateTests lines =
         lines
         |> Seq.where Str.nonEmpty
         |> from jsonl TestLine
-        |> Seq.where (fun l -> l.ok == Some false)
+        |> Seq.choose failure
         |> Seq.freeze
-    for l in failures do
-        let what =
-            match l.name with
-            | Some name -> $"{name}: {l.message |> Option.defaultValue "failed"}"
-            | None -> l.message |> Option.defaultValue "failed"
-        let file = l.file |> Option.defaultValue ""
-        match l.at with
-        | Some at -> errorAt at what
-        | None -> errorAt { file = file; line = 1; col = 1 } what
+    for f in failures do
+        match f.at with
+        | Some at -> errorAt at f.what
+        | None -> error f.what
     failures |> Seq.length

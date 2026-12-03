@@ -103,6 +103,12 @@ within tmp dir
         expect "addPath" (File.read (file "path") |> Seq.freeze) ["/opt/tool/bin"]
         Github.summary ["## Build"; "ok"]
         expect "summary" (File.read (file "sum") |> Seq.freeze) ["## Build"; "ok"]
+        Github.exportEnv "CR" "a\u{d}b"
+        expect "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_") true
+        for bad in [""; "A=B"; "A<<B"; "A\nB"] do
+            match Github.output bad "v" |> try result with
+            | Error message -> expect "a bad name is refused" (Str.startsWith "not a name" message) true
+            | Ok () -> fail $"output accepted the name '{bad}'"
 
 // outside Actions the file members do nothing
 within env [Env.pair "GITHUB_ACTIONS" ""]
@@ -118,14 +124,16 @@ expect
         "    \"{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"name\\\":\\\"adds\\\",\\\"ok\\\":true,\\\"ms\\\":2}\""
         "    \"{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"name\\\":\\\"bumps\\\",\\\"ok\\\":false,\\\"message\\\":\\\"not equal\\\",\\\"at\\\":{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"line\\\":9,\\\"col\\\":5}}\""
         "    \"{\\\"file\\\":\\\"tests/b.test.weir\\\",\\\"ok\\\":false,\\\"message\\\":\\\"exited 3\\\",\\\"ms\\\":12}\""
-        "    \"{\\\"summary\\\":{\\\"passed\\\":1,\\\"failed\\\":2,\\\"files\\\":2,\\\"ms\\\":20}}\""
+        "    \"{\\\"ok\\\":false,\\\"message\\\":\\\"nowhere\\\"}\""
+        "    \"{\\\"summary\\\":{\\\"passed\\\":1,\\\"failed\\\":3,\\\"files\\\":2,\\\"ms\\\":20}}\""
         "]"
         "print $\"{n}\""
     ])
     [
         "::error file=tests/a.test.weir,line=9,col=5::bumps: not equal"
         "::error file=tests/b.test.weir,line=1,col=1::exited 3"
-        "2"
+        "::error::nowhere"
+        "3"
     ]
 
 // the context is absent on a laptop, and a variable GitHub left unset is named
