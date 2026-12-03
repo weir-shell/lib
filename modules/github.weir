@@ -6,14 +6,14 @@ module Github
 // outside Actions, where it prints plainly or does nothing, so a CI
 // script runs unchanged on a laptop.
 
-/// What the workflow run says of itself. Empty strings outside Actions.
+/// What the workflow run says of itself.
 type Context = {
-    repository: string
-    sha: string
-    ref: string
-    event: string
-    runId: string
-    actor: string
+    [<Wire "GITHUB_REPOSITORY">] repository: string
+    [<Wire "GITHUB_SHA">] sha: string
+    [<Wire "GITHUB_REF">] ref: string
+    [<Wire "GITHUB_EVENT_NAME">] event: string
+    [<Wire "GITHUB_RUN_ID">] runId: string
+    [<Wire "GITHUB_ACTOR">] actor: string
 }
 
 /// True inside a GitHub Actions job.
@@ -21,19 +21,12 @@ let isActions: unit -> bool
 
 let isActions () = Env.get "GITHUB_ACTIONS" == Some "true"
 
-/// The run's repository, commit, ref, event, run id and actor.
-let context: unit -> Context
+/// The run's repository, commit, ref, event, run id and actor. None
+/// outside Actions; inside, a variable GitHub did not set is a raise
+/// naming it.
+let context: unit -> Option<Context>
 
-let context () =
-    let at name = Env.getOr name ""
-    {
-        repository = at "GITHUB_REPOSITORY"
-        sha = at "GITHUB_SHA"
-        ref = at "GITHUB_REF"
-        event = at "GITHUB_EVENT_NAME"
-        runId = at "GITHUB_RUN_ID"
-        actor = at "GITHUB_ACTOR"
-    }
+let context () = if isActions () then Some (Env.load Context) else None
 
 // a workflow command's message: a line break would end the command
 let pure escaped text =

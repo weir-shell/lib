@@ -73,11 +73,20 @@ within tmp dir
         "GITHUB_STEP_SUMMARY", (file "sum")
         "GITHUB_REPOSITORY", "weir-shell/lib"
         "GITHUB_SHA", "abc123"
+        "GITHUB_REF", "refs/heads/main"
+        "GITHUB_EVENT_NAME", "push"
+        "GITHUB_RUN_ID", "42"
+        "GITHUB_ACTOR", "octocat"
     ] |> Env.ofPairs
     within env overlay
         expect "isActions" (Github.isActions ()) true
-        let ctx = Github.context ()
-        expect "context" (ctx.repository, ctx.sha, ctx.ref) ("weir-shell/lib", "abc123", "")
+        match Github.context () with
+        | Some ctx ->
+            expect
+                "context"
+                (ctx.repository, ctx.sha, ctx.ref, ctx.event, ctx.runId, ctx.actor)
+                ("weir-shell/lib", "abc123", "refs/heads/main", "push", "42", "octocat")
+        | None -> fail "context: None inside Actions"
 
         Github.output "version" "1.2.3"
         Github.output "notes" "one\ntwo"
@@ -118,3 +127,14 @@ expect
         "::error file=tests/b.test.weir,line=1,col=1::exited 3"
         "2"
     ]
+
+// the context is absent on a laptop, and a variable GitHub left unset is named
+within env (Env.ofPairs ["GITHUB_ACTIONS", ""])
+    expect "context on a laptop" (Github.context () |> Option.isNone) true
+
+// in a real Actions job the variable is set and cannot be taken away
+if Env.get "GITHUB_RUN_ID" |> Option.isNone then
+    within env (Env.ofPairs ["GITHUB_ACTIONS", "true"; "GITHUB_REPOSITORY", "weir-shell/lib"; "GITHUB_SHA", ""; "GITHUB_REF", ""; "GITHUB_EVENT_NAME", ""; "GITHUB_ACTOR", ""])
+        match Github.context () |> try result with
+        | Error message -> expect "context names the missing variable" (Str.contains "GITHUB_RUN_ID" message) true
+        | Ok _ -> fail "context: a missing variable must raise"
