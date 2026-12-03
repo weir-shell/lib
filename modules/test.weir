@@ -1,10 +1,6 @@
 #weir 0.0.106
+/// Named test cases and their runner.
 module Test
-
-// Named cases for a test script, run at the end of the file. A case
-// that raises is a failure with the line of the test it was raised
-// from; under `weir test` each case is reported through
-// WEIR_TEST_REPORT.
 
 /// One named test, not yet run.
 type Case = { name: string; body: unit -> unit }
