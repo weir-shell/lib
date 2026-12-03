@@ -1,0 +1,48 @@
+#!/usr/bin/env weir
+// Every member of the test module, on a small function of its own.
+//
+//     weir examples/test.weir          prints each case, exits 1 on a failure
+//     weir test examples/test.weir     the same cases, reported by weir test
+//
+// In your own project: `weir add module test`, then
+// `import "weir:test" as Test`.
+import "../modules/test.weir" as Test
+
+type Item = { name: string; qty: int; price: float }
+
+let total items = items |> Seq.map (fun i -> Float.ofInt i.qty * i.price) |> Seq.sum
+
+let restock n item =
+    if n <= 0 then fail $"cannot restock {item.name} by {n}"
+    { item with qty = item.qty + n }
+
+let basket = [{ name = "tea"; qty = 2; price = 3.5 }; { name = "mug"; qty = 1; price = 8.0 }]
+
+// equal: the expected value first, so the actual one pipes in; records
+// and sequences compare whole, and a failure lists each difference
+let totals () =
+    total basket |> Test.equal 15.0
+    total [] |> Test.equal 0.0
+
+let restocking () =
+    restock 3 (Seq.head basket) |> Test.equal { name = "tea"; qty = 5; price = 3.5 }
+    basket |> Seq.map (restock 1) |> Seq.map (fun i -> i.qty) |> Test.equal [3; 2]
+
+// ok: a condition that is not an equality, with the reason to show
+let ordering () =
+    let prices = basket |> Seq.map (fun i -> i.price) |> Seq.sort
+    Test.ok "the cheapest comes first" (Seq.head prices < Seq.last prices)
+
+// raises: the body must raise, and its message comes back to assert on
+let refusals () =
+    let message = Test.raises (fun () -> restock 0 (Seq.head basket))
+    message |> Test.equal "cannot restock tea by 0"
+
+// case: one named test; report: the end of the file
+[
+    Test.case "a basket's total" totals
+    Test.case "restocking adds to the quantity" restocking
+    Test.case "prices sort ascending" ordering
+    Test.case "restocking by nothing is refused" refusals
+]
+|> Test.report
