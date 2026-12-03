@@ -13,7 +13,7 @@ let pure equal expected actual =
     | [] -> ()
     | lines -> fail (Seq.append ["not equal:"] lines |> Str.join "\n")
 
-/// Raises with `why` unless the condition holds.
+/// Raises with `message` unless the condition holds.
 let that: string -> bool -> unit
 
 let pure that message condition = if not condition then fail message
