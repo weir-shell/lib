@@ -16,13 +16,13 @@ let pure equal expected actual =
 /// Raises with `why` unless the condition holds.
 let that: string -> bool -> unit
 
-let pure that why holds = if not holds then fail why
+let pure that message condition = if not condition then fail message
 
-/// Runs `body` and returns the message it raised; raises when it did
+/// Runs `func` and returns the message it raised; raises when it did
 /// not raise.
 let raises: (unit -> 'a) -> string
 
-let raises body =
-    match body () |> try result with
+let raises func =
+    match func () |> try result with
     | Error message -> message
     | Ok _ -> fail "expected a raise, and nothing was raised"
