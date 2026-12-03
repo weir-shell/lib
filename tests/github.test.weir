@@ -129,7 +129,7 @@ expect
     ]
 
 // the context is absent on a laptop, and a variable GitHub left unset is named
-within env (Env.ofPairs ["GITHUB_ACTIONS", ""])
+within env (Env.ofPairs [("GITHUB_ACTIONS", "")])
     expect "context on a laptop" (Github.context () |> Option.isNone) true
 
 // in a real Actions job the variable is set and cannot be taken away
