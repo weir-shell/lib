@@ -1,8 +1,9 @@
+#weir 0.0.106
 module Test
 
 // Assertions and named cases for test scripts. A case that raises is a
 // failure with the line it was raised from; under `weir test` each case
-// is also reported through WEIR_TEST_REPORT. Needs weir ≥ v0.0.104.
+// is also reported through WEIR_TEST_REPORT.
 
 /// One case's outcome: `failure` is None when it passed.
 type Outcome = { name: string; failure: Option<Raised>; took: Duration }
@@ -52,9 +53,7 @@ let site raised =
     |> Option.defaultValue raised.at
 
 // a path below the working directory is shown from there
-let shown file =
-    let base = $"{pwd}/"
-    if Str.startsWith base file then file[Str.length base..] else file
+let shown file = Path.relativeTo pwd file
 
 let reported outcome =
     match Env.get "WEIR_TEST_REPORT" with
@@ -104,7 +103,7 @@ let report: seq<Option<Outcome>> -> unit
 
 let report cases =
     let outcomes = cases |> Seq.choose id |> Seq.freeze
-    if Env.get "WEIR_TEST_REPORT" == None then
+    if Env.get "WEIR_TEST_REPORT" |> Option.isNone then
         for o in outcomes do
             match o.failure with
             | None -> print $"ok    {o.name}"
