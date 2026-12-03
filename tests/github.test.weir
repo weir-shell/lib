@@ -23,15 +23,15 @@ let actions = [Env.pair "GITHUB_ACTIONS" "true"; Env.pair "GITHUB_WORKSPACE" "/w
 let laptop = [Env.pair "GITHUB_ACTIONS" ""]
 
 // annotations are workflow commands in Actions, with the message escaped
+let annotations = <<<
+    Github.error "100% wrong\nsecond line"
+    Github.warning "careful"
+    Github.notice "fyi"
+    Github.errorAt { file = "/work/repo/src/a,b.weir"; line = 3; col = 7 } "bad: value"
+    Github.warningAt { file = "/elsewhere/x.weir"; line = 1; col = 1 } "w"
 expect
     "annotations"
-    (printed actions [
-        "Github.error \"100% wrong\\nsecond line\""
-        "Github.warning \"careful\""
-        "Github.notice \"fyi\""
-        "Github.errorAt { file = \"/work/repo/src/a,b.weir\"; line = 3; col = 7 } \"bad: value\""
-        "Github.warningAt { file = \"/elsewhere/x.weir\"; line = 1; col = 1 } \"w\""
-    ])
+    (printed actions annotations)
     [
         "::error::100%25 wrong%0Asecond line"
         "::warning::careful"
@@ -47,14 +47,14 @@ expect
     ["stderr: error: wrong"; "stderr: a.weir:3:7: error: bad"]
 
 // a group closes even when its body raises; outside Actions it is the body
+let groups = <<<
+    let v = Github.group "build" (fun () -> 41 + 1)
+    print $"{v}"
+    let r = Github.group "fails" (fun () -> if 1 == 1 then fail "boom" else 0) |> try result
+    print $"{r}"
 expect
     "group"
-    (printed actions [
-        "let v = Github.group \"build\" (fun () -> 41 + 1)"
-        "print $\"{v}\""
-        "let r = Github.group \"fails\" (fun () -> if 1 == 1 then fail \"boom\" else 0) |> try result"
-        "print $\"{r}\""
-    ])
+    (printed actions groups)
     ["::group::build"; "::endgroup::"; "42"; "::group::fails"; "::endgroup::"; "Error \"boom\""]
 
 expect "group on a laptop" (printed laptop ["print $\"{Github.group \"build\" (fun () -> 42)}\""]) ["42"]
@@ -117,18 +117,17 @@ within env [Env.pair "GITHUB_ACTIONS" ""]
     expect "not in Actions" (Github.isActions ()) false
 
 // weir test --json: one annotation per failure, at its place when it has one
+let testLines = <<<
+    let lines = <<<
+        {"file":"tests/a.test.weir","name":"adds","ok":true,"ms":2}
+        {"file":"tests/a.test.weir","name":"bumps","ok":false,"message":"not equal","at":{"file":"tests/a.test.weir","line":9,"col":5}}
+        {"file":"tests/b.test.weir","ok":false,"message":"exited 3","ms":12}
+        {"ok":false,"message":"nowhere"}
+        {"summary":{"passed":1,"failed":3,"files":2,"ms":20}}
+    print $"{Github.annotateTests lines}"
 expect
     "annotateTests"
-    (printed actions [
-        "let n = Github.annotateTests ["
-        "    \"{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"name\\\":\\\"adds\\\",\\\"ok\\\":true,\\\"ms\\\":2}\""
-        "    \"{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"name\\\":\\\"bumps\\\",\\\"ok\\\":false,\\\"message\\\":\\\"not equal\\\",\\\"at\\\":{\\\"file\\\":\\\"tests/a.test.weir\\\",\\\"line\\\":9,\\\"col\\\":5}}\""
-        "    \"{\\\"file\\\":\\\"tests/b.test.weir\\\",\\\"ok\\\":false,\\\"message\\\":\\\"exited 3\\\",\\\"ms\\\":12}\""
-        "    \"{\\\"ok\\\":false,\\\"message\\\":\\\"nowhere\\\"}\""
-        "    \"{\\\"summary\\\":{\\\"passed\\\":1,\\\"failed\\\":3,\\\"files\\\":2,\\\"ms\\\":20}}\""
-        "]"
-        "print $\"{n}\""
-    ])
+    (printed actions testLines)
     [
         "::error file=tests/a.test.weir,line=9,col=5::bumps: not equal"
         "::error file=tests/b.test.weir,line=1,col=1::exited 3"
