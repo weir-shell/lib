@@ -1,11 +1,7 @@
 #!/usr/bin/env weir
 // tests/github.test.weir — `weir test` and the library runner run it; exit 0 is the pass
 import "../modules/github.weir" as Github
-
-let expect name got want =
-    match Diff.of want got |> Seq.freeze with
-    | [] -> ()
-    | lines -> fail (Seq.append [$"{name}:"] lines |> Str.join "\n")
+import "../modules/test.weir" as Test
 
 let modulePath = Path.combine (Self.scriptPath |> Path.dir |> Path.dir) "modules/github.weir"
 
@@ -29,22 +25,20 @@ let annotations = <<<
     Github.notice "fyi"
     Github.errorAt { file = "/work/repo/src/a,b.weir"; line = 3; col = 7 } "bad: value"
     Github.warningAt { file = "/elsewhere/x.weir"; line = 1; col = 1 } "w"
-expect
-    "annotations"
-    (printed actions annotations)
-    [
+let annotationsInActions () =
+    let want = [
         "::error::100%25 wrong%0Asecond line"
         "::warning::careful"
         "::notice::fyi"
         "::error file=src/a%2Cb.weir,line=3,col=7::bad: value"
         "::warning file=/elsewhere/x.weir,line=1,col=1::w"
     ]
+    printed actions annotations |> Test.equal want
 
 // and plain lines on stderr anywhere else
-expect
-    "annotations on a laptop"
-    (printed laptop ["Github.error \"wrong\""; "Github.errorAt { file = \"a.weir\"; line = 3; col = 7 } \"bad\""])
-    ["stderr: error: wrong"; "stderr: a.weir:3:7: error: bad"]
+let annotationsOnALaptop () =
+    printed laptop ["Github.error \"wrong\""; "Github.errorAt { file = \"a.weir\"; line = 3; col = 7 } \"bad\""]
+    |> Test.equal ["stderr: error: wrong"; "stderr: a.weir:3:7: error: bad"]
 
 // a group closes even when its body raises; outside Actions it is the body
 let groups = <<<
@@ -52,69 +46,68 @@ let groups = <<<
     print $"{v}"
     let r = Github.group "fails" (fun () -> if 1 == 1 then fail "boom" else 0) |> try result
     print $"{r}"
-expect
-    "group"
-    (printed actions groups)
-    ["::group::build"; "::endgroup::"; "42"; "::group::fails"; "::endgroup::"; "Error \"boom\""]
+let groupInActions () =
+    printed actions groups
+    |> Test.equal ["::group::build"; "::endgroup::"; "42"; "::group::fails"; "::endgroup::"; "Error \"boom\""]
 
-expect "group on a laptop" (printed laptop ["print $\"{Github.group \"build\" (fun () -> 42)}\""]) ["42"]
+let groupOnALaptop () =
+    printed laptop ["print $\"{Github.group \"build\" (fun () -> 42)}\""] |> Test.equal ["42"]
 
 // a Secret is masked by its value
-expect "mask" (printed actions ["Github.mask (Secret.of \"s3cret\")"]) ["::add-mask::s3cret"]
+let mask () = printed actions ["Github.mask (Secret.of \"s3cret\")"] |> Test.equal ["::add-mask::s3cret"]
 
 // the files Actions reads: outputs, environment, PATH and the summary
-within tmp dir
-    let file name = Path.combine dir name
-    let overlay = [
-        "GITHUB_ACTIONS", "true"
-        "GITHUB_OUTPUT", (file "out")
-        "GITHUB_ENV", (file "env")
-        "GITHUB_PATH", (file "path")
-        "GITHUB_STEP_SUMMARY", (file "sum")
-        "GITHUB_REPOSITORY", "weir-shell/lib"
-        "GITHUB_SHA", "abc123"
-        "GITHUB_REF", "refs/heads/main"
-        "GITHUB_EVENT_NAME", "push"
-        "GITHUB_RUN_ID", "42"
-        "GITHUB_ACTOR", "octocat"
-    ] |> Env.ofPairs
-    within env overlay
-        expect "isActions" (Github.isActions ()) true
-        match Github.context () with
-        | Some ctx ->
-            expect
-                "context"
+let files () =
+    within tmp dir
+        let file name = Path.combine dir name
+        let overlay = [
+            "GITHUB_ACTIONS", "true"
+            "GITHUB_OUTPUT", (file "out")
+            "GITHUB_ENV", (file "env")
+            "GITHUB_PATH", (file "path")
+            "GITHUB_STEP_SUMMARY", (file "sum")
+            "GITHUB_REPOSITORY", "weir-shell/lib"
+            "GITHUB_SHA", "abc123"
+            "GITHUB_REF", "refs/heads/main"
+            "GITHUB_EVENT_NAME", "push"
+            "GITHUB_RUN_ID", "42"
+            "GITHUB_ACTOR", "octocat"
+        ] |> Env.ofPairs
+        within env overlay
+            Github.isActions () |> Test.equal true
+            match Github.context () with
+            | Some ctx ->
                 (ctx.repository, ctx.sha, ctx.ref, ctx.event, ctx.runId, ctx.actor)
-                ("weir-shell/lib", "abc123", "refs/heads/main", "push", "42", "octocat")
-        | None -> fail "context: None inside Actions"
+                |> Test.equal ("weir-shell/lib", "abc123", "refs/heads/main", "push", "42", "octocat")
+            | None -> fail "context: None inside Actions"
 
-        Github.output "version" "1.2.3"
-        Github.output "notes" "one\ntwo"
-        let out = File.read (file "out") |> Seq.freeze
-        expect "a one-line output" (Seq.head out) "version=1.2.3"
-        // a value of several lines rides the delimiter form
-        let mark = out |> Seq.item 1 |> Str.replace "notes<<" ""
-        expect "a multi-line output" (out |> Seq.skip 1 |> Seq.freeze) [$"notes<<{mark}"; "one"; "two"; mark]
-        expect "the delimiter is not in the value" (Str.startsWith "weir_" mark) true
+            Github.output "version" "1.2.3"
+            Github.output "notes" "one\ntwo"
+            let out = File.read (file "out") |> Seq.freeze
+            Seq.head out |> Test.equal "version=1.2.3"
+            // a value of several lines rides the delimiter form
+            let mark = out |> Seq.item 1 |> Str.replace "notes<<" ""
+            out |> Seq.skip 1 |> Seq.freeze |> Test.equal [$"notes<<{mark}"; "one"; "two"; mark]
+            Test.ok "the delimiter starts with weir_" (Str.startsWith "weir_" mark)
 
-        Github.exportEnv "STAGE" "prod"
-        expect "exportEnv" (File.read (file "env") |> Seq.freeze) ["STAGE=prod"]
-        Github.addPath "/opt/tool/bin"
-        expect "addPath" (File.read (file "path") |> Seq.freeze) ["/opt/tool/bin"]
-        Github.summary ["## Build"; "ok"]
-        expect "summary" (File.read (file "sum") |> Seq.freeze) ["## Build"; "ok"]
-        Github.exportEnv "CR" "a\u{d}b"
-        expect "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_") true
-        for bad in [""; "A=B"; "A<<B"; "A\nB"] do
-            match Github.output bad "v" |> try result with
-            | Error message -> expect "a bad name is refused" (Str.startsWith "not a name" message) true
-            | Ok () -> fail $"output accepted the name '{bad}'"
+            Github.exportEnv "STAGE" "prod"
+            File.read (file "env") |> Seq.freeze |> Test.equal ["STAGE=prod"]
+            Github.addPath "/opt/tool/bin"
+            File.read (file "path") |> Seq.freeze |> Test.equal ["/opt/tool/bin"]
+            Github.summary ["## Build"; "ok"]
+            File.read (file "sum") |> Seq.freeze |> Test.equal ["## Build"; "ok"]
+            Github.exportEnv "CR" "a\u{d}b"
+            Test.ok "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_")
+            for bad in [""; "A=B"; "A<<B"; "A\nB"] do
+                let message = Test.raises (fun () -> Github.output bad "v")
+                Test.ok $"the refusal of '{bad}' says why" (Str.startsWith "not a name" message)
 
 // outside Actions the file members do nothing
-within env [Env.pair "GITHUB_ACTIONS" ""]
-    Github.output "version" "1.2.3"
-    Github.summary ["x"]
-    expect "not in Actions" (Github.isActions ()) false
+let filesOnALaptop () =
+    within env [Env.pair "GITHUB_ACTIONS" ""]
+        Github.output "version" "1.2.3"
+        Github.summary ["x"]
+        Github.isActions () |> Test.equal false
 
 // weir test --json: one annotation per failure, at its place when it has one
 let testLines = <<<
@@ -125,23 +118,37 @@ let testLines = <<<
         {"ok":false,"message":"nowhere"}
         {"summary":{"passed":1,"failed":3,"files":2,"ms":20}}
     print $"{Github.annotateTests lines}"
-expect
-    "annotateTests"
-    (printed actions testLines)
-    [
+let annotateTests () =
+    let want = [
         "::error file=tests/a.test.weir,line=9,col=5::bumps: not equal"
         "::error file=tests/b.test.weir,line=1,col=1::exited 3"
         "::error::nowhere"
         "3"
     ]
+    printed actions testLines |> Test.equal want
 
 // the context is absent on a laptop, and a variable GitHub left unset is named
-within env (Env.ofPairs [("GITHUB_ACTIONS", "")])
-    expect "context on a laptop" (Github.context () |> Option.isNone) true
+let contextOnALaptop () =
+    within env (Env.ofPairs [("GITHUB_ACTIONS", "")])
+        Github.context () |> Test.equal None
 
 // in a real Actions job the variable is set and cannot be taken away
-if Env.get "GITHUB_RUN_ID" |> Option.isNone then
-    within env (Env.ofPairs ["GITHUB_ACTIONS", "true"; "GITHUB_REPOSITORY", "weir-shell/lib"; "GITHUB_SHA", ""; "GITHUB_REF", ""; "GITHUB_EVENT_NAME", ""; "GITHUB_ACTOR", ""])
-        match Github.context () |> try result with
-        | Error message -> expect "context names the missing variable" (Str.contains "GITHUB_RUN_ID" message) true
-        | Ok _ -> fail "context: a missing variable must raise"
+let contextMissingAVariable () =
+    if Env.get "GITHUB_RUN_ID" |> Option.isNone then
+        within env (Env.ofPairs ["GITHUB_ACTIONS", "true"; "GITHUB_REPOSITORY", "weir-shell/lib"; "GITHUB_SHA", ""; "GITHUB_REF", ""; "GITHUB_EVENT_NAME", ""; "GITHUB_ACTOR", ""])
+            let message = Test.raises (fun () -> Github.context ())
+            Test.ok "the raise names GITHUB_RUN_ID" (Str.contains "GITHUB_RUN_ID" message)
+
+[
+    Test.case "annotations are workflow commands in Actions" annotationsInActions
+    Test.case "annotations are plain stderr lines on a laptop" annotationsOnALaptop
+    Test.case "a group closes even when its body raises" groupInActions
+    Test.case "a group is its body on a laptop" groupOnALaptop
+    Test.case "a Secret is masked by its value" mask
+    Test.case "outputs, environment, PATH, the summary and the context" files
+    Test.case "the file members do nothing on a laptop" filesOnALaptop
+    Test.case "weir test --json becomes one annotation per failure" annotateTests
+    Test.case "the context is None on a laptop" contextOnALaptop
+    Test.case "a variable GitHub left unset is named" contextMissingAVariable
+]
+|> Test.report
