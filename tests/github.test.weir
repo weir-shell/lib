@@ -1,6 +1,7 @@
 #!/usr/bin/env weir
 // tests/github.test.weir — `weir test` and the library runner run it; exit 0 is the pass
 import "../modules/github.weir" as Github
+import "../modules/assert.weir" as Assert
 import "../modules/test.weir" as Test
 
 let modulePath = Path.combine (Self.scriptPath |> Path.dir |> Path.dir) "modules/github.weir"
@@ -33,12 +34,12 @@ let annotationsInActions () =
         "::error file=src/a%2Cb.weir,line=3,col=7::bad: value"
         "::warning file=/elsewhere/x.weir,line=1,col=1::w"
     ]
-    printed actions annotations |> Test.equal want
+    printed actions annotations |> Assert.equal want
 
 // and plain lines on stderr anywhere else
 let annotationsOnALaptop () =
     printed laptop ["Github.error \"wrong\""; "Github.errorAt { file = \"a.weir\"; line = 3; col = 7 } \"bad\""]
-    |> Test.equal ["stderr: error: wrong"; "stderr: a.weir:3:7: error: bad"]
+    |> Assert.equal ["stderr: error: wrong"; "stderr: a.weir:3:7: error: bad"]
 
 // a group closes even when its body raises; outside Actions it is the body
 let groups = <<<
@@ -48,13 +49,13 @@ let groups = <<<
     print $"{r}"
 let groupInActions () =
     printed actions groups
-    |> Test.equal ["::group::build"; "::endgroup::"; "42"; "::group::fails"; "::endgroup::"; "Error \"boom\""]
+    |> Assert.equal ["::group::build"; "::endgroup::"; "42"; "::group::fails"; "::endgroup::"; "Error \"boom\""]
 
 let groupOnALaptop () =
-    printed laptop ["print $\"{Github.group \"build\" (fun () -> 42)}\""] |> Test.equal ["42"]
+    printed laptop ["print $\"{Github.group \"build\" (fun () -> 42)}\""] |> Assert.equal ["42"]
 
 // a Secret is masked by its value
-let mask () = printed actions ["Github.mask (Secret.of \"s3cret\")"] |> Test.equal ["::add-mask::s3cret"]
+let mask () = printed actions ["Github.mask (Secret.of \"s3cret\")"] |> Assert.equal ["::add-mask::s3cret"]
 
 // the files Actions reads: outputs, environment, PATH and the summary
 let files () =
@@ -74,40 +75,40 @@ let files () =
             "GITHUB_ACTOR", "octocat"
         ] |> Env.ofPairs
         within env overlay
-            Github.isActions () |> Test.equal true
+            Github.isActions () |> Assert.equal true
             match Github.context () with
             | Some ctx ->
                 (ctx.repository, ctx.sha, ctx.ref, ctx.event, ctx.runId, ctx.actor)
-                |> Test.equal ("weir-shell/lib", "abc123", "refs/heads/main", "push", "42", "octocat")
+                |> Assert.equal ("weir-shell/lib", "abc123", "refs/heads/main", "push", "42", "octocat")
             | None -> fail "context: None inside Actions"
 
             Github.output "version" "1.2.3"
             Github.output "notes" "one\ntwo"
             let out = File.read (file "out") |> Seq.freeze
-            Seq.head out |> Test.equal "version=1.2.3"
+            Seq.head out |> Assert.equal "version=1.2.3"
             // a value of several lines rides the delimiter form
             let mark = out |> Seq.item 1 |> Str.replace "notes<<" ""
-            out |> Seq.skip 1 |> Seq.freeze |> Test.equal [$"notes<<{mark}"; "one"; "two"; mark]
-            Test.ok "the delimiter starts with weir_" (Str.startsWith "weir_" mark)
+            out |> Seq.skip 1 |> Seq.freeze |> Assert.equal [$"notes<<{mark}"; "one"; "two"; mark]
+            Assert.that "the delimiter starts with weir_" (Str.startsWith "weir_" mark)
 
             Github.exportEnv "STAGE" "prod"
-            File.read (file "env") |> Seq.freeze |> Test.equal ["STAGE=prod"]
+            File.read (file "env") |> Seq.freeze |> Assert.equal ["STAGE=prod"]
             Github.addPath "/opt/tool/bin"
-            File.read (file "path") |> Seq.freeze |> Test.equal ["/opt/tool/bin"]
+            File.read (file "path") |> Seq.freeze |> Assert.equal ["/opt/tool/bin"]
             Github.summary ["## Build"; "ok"]
-            File.read (file "sum") |> Seq.freeze |> Test.equal ["## Build"; "ok"]
+            File.read (file "sum") |> Seq.freeze |> Assert.equal ["## Build"; "ok"]
             Github.exportEnv "CR" "a\u{d}b"
-            Test.ok "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_")
+            Assert.that "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_")
             for bad in [""; "A=B"; "A<<B"; "A\nB"] do
-                let message = Test.raises (fun () -> Github.output bad "v")
-                Test.ok $"the refusal of '{bad}' says why" (Str.startsWith "not a name" message)
+                let message = Assert.raises (fun () -> Github.output bad "v")
+                Assert.that $"the refusal of '{bad}' says why" (Str.startsWith "not a name" message)
 
 // outside Actions the file members do nothing
 let filesOnALaptop () =
     within env [Env.pair "GITHUB_ACTIONS" ""]
         Github.output "version" "1.2.3"
         Github.summary ["x"]
-        Github.isActions () |> Test.equal false
+        Github.isActions () |> Assert.equal false
 
 // weir test --json: one annotation per failure, at its place when it has one
 let testLines = <<<
@@ -125,19 +126,19 @@ let annotateTests () =
         "::error::nowhere"
         "3"
     ]
-    printed actions testLines |> Test.equal want
+    printed actions testLines |> Assert.equal want
 
 // the context is absent on a laptop, and a variable GitHub left unset is named
 let contextOnALaptop () =
     within env (Env.ofPairs [("GITHUB_ACTIONS", "")])
-        Github.context () |> Test.equal None
+        Github.context () |> Assert.equal None
 
 // in a real Actions job the variable is set and cannot be taken away
 let contextMissingAVariable () =
     if Env.get "GITHUB_RUN_ID" |> Option.isNone then
         within env (Env.ofPairs ["GITHUB_ACTIONS", "true"; "GITHUB_REPOSITORY", "weir-shell/lib"; "GITHUB_SHA", ""; "GITHUB_REF", ""; "GITHUB_EVENT_NAME", ""; "GITHUB_ACTOR", ""])
-            let message = Test.raises (fun () -> Github.context ())
-            Test.ok "the raise names GITHUB_RUN_ID" (Str.contains "GITHUB_RUN_ID" message)
+            let message = Assert.raises (fun () -> Github.context ())
+            Assert.that "the raise names GITHUB_RUN_ID" (Str.contains "GITHUB_RUN_ID" message)
 
 [
     Test.case "annotations are workflow commands in Actions" annotationsInActions
@@ -151,4 +152,4 @@ let contextMissingAVariable () =
     Test.case "the context is None on a laptop" contextOnALaptop
     Test.case "a variable GitHub left unset is named" contextMissingAVariable
 ]
-|> Test.report
+|> Test.run
