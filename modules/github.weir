@@ -129,7 +129,7 @@ let addPath dir = [dir] |> appendTo ($GITHUB_PATH |> try)
 /// Appends Markdown lines to the job summary page.
 let summary: seq<string> -> unit
 
-let summary = appendTo ($GITHUB_STEP_SUMMARY |> try)
+let summary lines = lines |> appendTo ($GITHUB_STEP_SUMMARY |> try)
 
 /// Hides a secret's value in everything the job logs from here on.
 let mask: Secret -> unit
