@@ -26,7 +26,7 @@ type ReportLine = {
 let equal: 'a -> 'a -> unit
 
 let equal expected actual =
-    match Diff.of expected actual |> Seq.freeze with
+    match Diff.of expected actual with
     | [] -> ()
     | lines -> fail (Seq.append ["not equal:"] lines |> Str.join "\n")
 
