@@ -1,5 +1,5 @@
 #weir 0.0.106
-/// Named test cases and their runner.
+/// Minimal test framework
 module Test
 
 /// One named test, not yet run.

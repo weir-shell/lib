@@ -1,5 +1,5 @@
 #weir 0.0.106
-/// Assertions that raise when they do not hold.
+/// Assertions for tests
 module Assert
 
 /// Raises unless `actual` is the same as `expected`, sequences
