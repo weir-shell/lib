@@ -24,7 +24,7 @@ expect "raises" (Test.raises (fun () -> Test.raises (fun () -> 1))) "expected a 
 // the cases below are this test's subject, not its results: under
 // `weir test` their report goes to a file of its own
 within tmp scratch
-    within env [Env.pair "WEIR_TEST_REPORT" (Path.combine scratch "report.jsonl")]
+    within env [Env.pair "WEIR_TEST_REPORT" (Path.combine scratch "report.jsonl"); Env.pair "WEIR_TEST_ONLY" ""]
         // a case records a raise with the caller's own line
         let failing = Test.case "fails" (fun () -> Test.equal 1 2)
         match failing with
