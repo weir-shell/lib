@@ -43,22 +43,22 @@ let annotate level message =
 /// Actions). It does not fail the script: raise or `exit` for that.
 let error: string -> unit
 
-let error message = annotate "error" message
+let error = annotate "error"
 
 /// A warning annotation.
 let warning: string -> unit
 
-let warning message = annotate "warning" message
+let warning = annotate "warning"
 
 /// A notice annotation.
 let notice: string -> unit
 
-let notice message = annotate "notice" message
+let notice = annotate "notice"
 
 // a path below the workspace as GitHub wants it: relative to the
 // repository, or the annotation is not attached to the file
 let workspacePath file =
-    match Env.get "GITHUB_WORKSPACE" with
+    match $GITHUB_WORKSPACE |> try with
     | Some root -> Path.relativeTo root file
     | None -> file
 
@@ -73,30 +73,30 @@ let annotateAt level at message =
 /// build; a path under the workspace is made relative to it.
 let errorAt: RaisedAt -> string -> unit
 
-let errorAt at message = annotateAt "error" at message
+let errorAt = annotateAt "error"
 
 /// A warning annotation on a line of a file.
 let warningAt: RaisedAt -> string -> unit
 
-let warningAt at message = annotateAt "warning" at message
+let warningAt = annotateAt "warning"
 
 /// A notice annotation on a line of a file.
 let noticeAt: RaisedAt -> string -> unit
 
-let noticeAt at message = annotateAt "notice" at message
+let noticeAt = annotateAt "notice"
 
 /// Runs `body` inside a collapsible group of the job log.
 let group: string -> (unit -> 'a) -> 'a
 
 let group title body =
-    if not (isActions ()) then
-        body ()
-    else
-        print $"::group::{escaped title}"
+    if isActions () then
         within
+            print $"::group::{escaped title}"
             body ()
         always
             print "::endgroup::"
+    else
+        body ()
 
 // name=value for $GITHUB_OUTPUT and $GITHUB_ENV: a value of several
 // lines needs the delimiter form, and the delimiter must not occur in it
@@ -108,30 +108,28 @@ let assignment name value =
         [$"{name}<<{mark}"; value; mark]
 
 let appendTo variable lines =
-    match Env.get variable with
-    | Some file -> lines |> File.append file
-    | None -> ()
+    variable |> Option.iter(fun file -> lines |> File.append file)
 
 /// Sets a step output, read by later steps as
 /// `steps.<id>.outputs.<name>`. Nothing happens outside Actions.
 let output: string -> string -> unit
 
-let output name value = assignment name value |> appendTo "GITHUB_OUTPUT"
+let output name value = assignment name value |> appendTo ($GITHUB_OUTPUT |> try)
 
 /// Sets an environment variable for the job's later steps.
 let exportEnv: string -> string -> unit
 
-let exportEnv name value = assignment name value |> appendTo "GITHUB_ENV"
+let exportEnv name value = assignment name value |> appendTo ($GITHUB_ENV |> try)
 
 /// Adds a directory to PATH for the job's later steps.
 let addPath: string -> unit
 
-let addPath dir = [dir] |> appendTo "GITHUB_PATH"
+let addPath dir = [dir] |> appendTo ($GITHUB_PATH |> try)
 
 /// Appends Markdown lines to the job summary page.
 let summary: seq<string> -> unit
 
-let summary lines = lines |> appendTo "GITHUB_STEP_SUMMARY"
+let summary = appendTo ($GITHUB_STEP_SUMMARY |> try)
 
 /// Hides a secret's value in everything the job logs from here on.
 let mask: Secret -> unit
