@@ -1,0 +1,45 @@
+#!/usr/bin/env weir
+// tests/test.test.weir — `weir test` and the library runner run it; exit 0 is the pass
+import "../modules/test.weir" as Test
+
+type V = { major: int; tags: seq<string> }
+
+let expect name got want =
+    if got <> want then fail $"{name}: got {got}, want {want}"
+
+// equal passes on the same value, sequences included
+Test.equal { major = 1; tags = ["a"] } { major = 1; tags = ["a"] }
+
+// and raises with the path of each difference
+let diff = Test.raises (fun () -> { major = 1; tags = ["a"; "c"] } |> Test.equal { major = 1; tags = ["a"; "b"] })
+expect "equal's message" diff "not equal:\n- .tags[1]: \"b\"\n+ .tags[1]: \"c\""
+
+// ok raises its reason
+expect "ok" (Test.raises (fun () -> Test.ok "must hold" (1 > 2))) "must hold"
+Test.ok "holds" (2 > 1)
+
+// raises itself raises when nothing was raised
+expect "raises" (Test.raises (fun () -> Test.raises (fun () -> 1))) "expected a raise, and nothing was raised"
+
+// the cases below are this test's subject, not its results: under
+// `weir test` their report goes to a file of its own
+within tmp scratch
+    within env [Env.pair "WEIR_TEST_REPORT" (Path.combine scratch "report.jsonl")]
+        // a case records a raise with the caller's own line
+        let failing = Test.case "fails" (fun () -> Test.equal 1 2)
+        match failing with
+        | Some { failure = Some raised } ->
+            let lines = Seq.append [raised.at] raised.callers |> Seq.where (fun p -> Path.fileName p.file == "test.test.weir" && Path.fileName (Path.dir p.file) == "tests") |> Seq.map (fun p -> p.line) |> Seq.freeze
+            // line 29 is the case above
+            expect "the case's own line is among the callers" (Seq.head lines) 29
+        | _ -> fail "a failing case must carry its failure"
+
+        match Test.case "passes" (fun () -> Test.equal [1; 2] [1; 2]) with
+        | Some { failure = None } -> ()
+        | _ -> fail "a passing case has no failure"
+
+        // each case is one line of the report
+        let written = File.read (Path.combine scratch "report.jsonl") |> Seq.freeze
+        expect "the report's lines" (written |> Seq.length) 2
+        expect "a failure's line" (Seq.head written |> Str.contains "\"name\":\"fails\",\"ok\":false,\"message\":\"not equal:") true
+        expect "a pass's line" (written |> Seq.last |> Str.startsWith "{\"name\":\"passes\",\"ok\":true") true
