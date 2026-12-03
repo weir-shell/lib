@@ -1,0 +1,200 @@
+#weir 0.0.106
+module Github
+
+// GitHub Actions for a weir script: annotations, groups, step outputs,
+// the job summary and the run's context. Every member also works
+// outside Actions, where it prints plainly or does nothing, so a CI
+// script runs unchanged on a laptop.
+
+/// What the workflow run says of itself.
+type Context = {
+    [<Wire "GITHUB_REPOSITORY">] repository: string
+    [<Wire "GITHUB_SHA">] sha: string
+    [<Wire "GITHUB_REF">] ref: string
+    [<Wire "GITHUB_EVENT_NAME">] event: string
+    [<Wire "GITHUB_RUN_ID">] runId: string
+    [<Wire "GITHUB_ACTOR">] actor: string
+}
+
+/// True inside a GitHub Actions job.
+let isActions: unit -> bool
+
+let isActions () = Env.get "GITHUB_ACTIONS" == Some "true"
+
+/// The run's repository, commit, ref, event, run id and actor. None
+/// outside Actions; inside, a variable GitHub did not set is a raise
+/// naming it.
+let context: unit -> Option<Context>
+
+let context () = if isActions () then Some (Env.load Context) else None
+
+// a workflow command's message: a line break would end the command
+let pure escaped text =
+    text |> Str.replace "%" "%25" |> Str.replace "\u{d}" "%0D" |> Str.replace "\n" "%0A"
+
+// a property value also ends at ',' and ':'
+let pure property text =
+    escaped text |> Str.replace ":" "%3A" |> Str.replace "," "%2C"
+
+// the only place a workflow command is assembled
+let pure command name props message =
+    let head =
+        if Seq.isEmpty props then
+            name
+        else
+            let rendered = props |> Seq.map (fun (k, v) -> k + "=" + property v) |> Str.join ","
+            $"{name} {rendered}"
+    $"::{head}::{escaped message}"
+
+let annotate level message =
+    if isActions () then print (command level [] message) else printerr $"{level}: {message}"
+
+/// An error annotation on the run (plain `error: …` on stderr outside
+/// Actions). It does not fail the script: raise or `exit` for that.
+let error: string -> unit
+
+let error = annotate "error"
+
+/// A warning annotation.
+let warning: string -> unit
+
+let warning = annotate "warning"
+
+/// A notice annotation.
+let notice: string -> unit
+
+let notice = annotate "notice"
+
+// a path below the workspace as GitHub wants it: relative to the
+// repository, or the annotation is not attached to the file
+let workspacePath file =
+    match $GITHUB_WORKSPACE |> try with
+    | Some root -> Path.relativeTo root file
+    | None -> file
+
+let annotateAt level at message =
+    if isActions () then
+        let props = [("file", workspacePath at.file); ("line", $"{at.line}"); ("col", $"{at.col}")]
+        print (command level props message)
+    else
+        printerr $"{at.file}:{at.line}:{at.col}: {level}: {message}"
+
+/// An error annotation on a line of a file, shown in the pull request's
+/// diff. `at` is a `try located` failure's `at`, or any `RaisedAt` you
+/// build; a path under the workspace is made relative to it.
+let errorAt: RaisedAt -> string -> unit
+
+let errorAt = annotateAt "error"
+
+/// A warning annotation on a line of a file.
+let warningAt: RaisedAt -> string -> unit
+
+let warningAt = annotateAt "warning"
+
+/// A notice annotation on a line of a file.
+let noticeAt: RaisedAt -> string -> unit
+
+let noticeAt = annotateAt "notice"
+
+/// Runs `body` inside a collapsible group of the job log.
+let group: string -> (unit -> 'a) -> 'a
+
+let group title body =
+    if isActions () then
+        within
+            print (command "group" [] title)
+            body ()
+        always
+            print (command "endgroup" [] "")
+    else
+        body ()
+
+// name=value for $GITHUB_OUTPUT and $GITHUB_ENV: a value of several
+// lines needs the delimiter form, and the delimiter must not occur in
+// it; a name that could start a second assignment is refused
+let assignment name value =
+    let breaks text = Str.contains "\n" text || Str.contains "\u{d}" text
+    if Str.isEmpty name || Str.contains "=" name || Str.contains "<<" name || breaks name then
+        fail $"not a name for a step output or a variable: '{name}'"
+    if not (breaks value) then
+        [$"{name}={value}"]
+    else
+        let mark = $"weir_{Uuid.v4 ()}"
+        [$"{name}<<{mark}"; value; mark]
+
+let appendTo variable lines =
+    variable |> Option.iter(fun file -> lines |> File.append file)
+
+/// Sets a step output, read by later steps as
+/// `steps.<id>.outputs.<name>`. Nothing happens outside Actions. A
+/// name that is empty or holds `=`, `<<` or a line break is a raise.
+let output: string -> string -> unit
+
+let output name value = assignment name value |> appendTo ($GITHUB_OUTPUT |> try)
+
+/// Sets an environment variable for the job's later steps. The name
+/// is held to the same rule as an output's.
+let exportEnv: string -> string -> unit
+
+let exportEnv name value = assignment name value |> appendTo ($GITHUB_ENV |> try)
+
+/// Adds a directory to PATH for the job's later steps.
+let addPath: string -> unit
+
+let addPath dir = [dir] |> appendTo ($GITHUB_PATH |> try)
+
+/// Appends Markdown lines to the job summary page.
+let summary: seq<string> -> unit
+
+let summary lines = lines |> appendTo ($GITHUB_STEP_SUMMARY |> try)
+
+/// Hides a secret's value in everything the job logs from here on.
+let mask: Secret -> unit
+
+let mask secret = if isActions () then print (command "add-mask" [] (Secret.reveal secret))
+
+// one line of `weir test --json`: a case, a file's own result, or the
+// closing summary (every field the others lack is absent)
+type TestLine = {
+    file: Option<string>
+    name: Option<string>
+    ok: Option<bool>
+    message: Option<string>
+    at: Option<RaisedAt>
+}
+
+// a failing line, with the place to annotate when the line names one
+type Failure = { what: string; at: Option<RaisedAt> }
+
+let pure failure l =
+    if l.ok == Some false then
+        let message = l.message |> Option.defaultValue "failed"
+        let what =
+            match l.name with
+            | Some name -> $"{name}: {message}"
+            | None -> message
+        let at =
+            match l.at with
+            | Some at -> Some at
+            | None -> l.file |> Option.map (fun file -> { file = file; line = 1; col = 1 })
+        Some { what = what; at = at }
+    else
+        None
+
+/// Turns the lines of `weir test --json` into error annotations, one
+/// per failure, at the failing line when the test reported one.
+/// Returns the number of failures.
+let annotateTests: seq<string> -> int
+
+let annotateTests lines =
+    let failures =
+        lines
+        |> Seq.where Str.nonEmpty
+        |> from jsonl TestLine
+        |> Seq.choose failure
+        |> Seq.freeze
+    for f in failures do
+        match f.at with
+        | Some at -> errorAt at f.what
+        | None -> error f.what
+    failures |> Seq.length
