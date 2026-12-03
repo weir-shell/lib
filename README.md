@@ -36,7 +36,7 @@ by sha, and update on purpose.
 
 | name | since | what |
 |---|---|---|
-| github | github/v0.1.0 | weir ≥ v0.0.104. GitHub Actions from a script: `error`/`warning`/`notice` annotations and their `…At` forms on a file line (a `try located` failure's place fits as it is), `group`, `output`, `exportEnv`, `addPath`, `summary`, `mask`, `context`, and `annotateTests`, which turns `weir test --json` into annotations. Every member also works outside Actions, printing plainly or doing nothing |
+| github | github/v0.1.0 | weir ≥ v0.0.106. GitHub Actions from a script: `error`/`warning`/`notice` annotations and their `…At` forms on a file line (a `try located` failure's place fits as it is), `group`, `output`, `exportEnv`, `addPath`, `summary`, `mask`, `context`, and `annotateTests`, which turns `weir test --json` into annotations. Every member also works outside Actions, printing plainly or doing nothing |
 | semver | semver/v0.1.0 | weir ≥ v0.0.79. Semantic Versioning 2.0.0: `parse`/`tryParse`, `toString`, `isPrerelease`, `core`, `bumpMajor`/`bumpMinor`/`bumpPatch`; `[<Ord n>]` on the key — `Seq.sort`, `<`, `min`/`max` follow the spec's precedence, build metadata rides the record unnumbered |
 
 ## Versions

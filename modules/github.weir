@@ -1,3 +1,4 @@
+#weir 0.0.106
 module Github
 
 // GitHub Actions for a weir script: annotations, groups, step outputs,
@@ -65,8 +66,8 @@ let notice message = annotate "notice" message
 // repository, or the annotation is not attached to the file
 let workspacePath file =
     match Env.get "GITHUB_WORKSPACE" with
-    | Some root when Str.startsWith $"{root}/" file -> file[Str.length root + 1..]
-    | _ -> file
+    | Some root -> Path.relativeTo root file
+    | None -> file
 
 let annotateAt level at message =
     if isActions () then
