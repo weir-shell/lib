@@ -61,7 +61,7 @@ A release is a tag `<name>/v<semver>` on the commit that changes
 `modules/<name>.weir` or its parts: `semver/v0.1.0`, then `semver/v0.1.1` for a
 fix, `semver/v0.2.0` for a shape change. A tag names one module —
 a commit touching two modules gets two tags — and there is never a
-repo-wide tag: `weir add module <name>` picks the highest stable
+repo-wide tag: `weir module add <name>` picks the highest stable
 `<name>/v*` tag, so a tag without the module prefix is invisible to
 it. CI checks a pushed tag (`tools/tag-check.weir`): the shape, and
 that `modules/<name>.weir` exists at that commit.

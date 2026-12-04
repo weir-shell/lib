@@ -1,4 +1,5 @@
 #weir 0.0.108
+/// Semantic Versioning 2.0.0
 module SemVer
 
 // Semantic Versioning 2.0.0 (semver.org), precedence included. Pure:

@@ -5,7 +5,7 @@
 //     weir examples/test.weir          prints each case, exits 1 on a failure
 //     weir test examples/test.weir     the same cases, reported by weir test
 //
-// In your own project: `weir add module assert` and `weir add module
+// In your own project: `weir module add assert` and `weir module add
 // test`, then `import "weir:assert" as Assert` and
 // `import "weir:test" as Test`.
 import "../modules/assert.weir" as Assert
