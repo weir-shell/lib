@@ -15,6 +15,10 @@ let cleared = [
     "GITHUB_WORKSPACE", ""
     "CI_PROJECT_DIR", ""
     "WEIR_CI_DOTENV", ""
+    "RUNNER_DEBUG", ""
+    "CI_DEBUG_TRACE", ""
+    "WEIR_LOG", ""
+    "NO_COLOR", "1"
 ]
 
 let under vars = Seq.append cleared vars |> Env.ofPairs
@@ -51,6 +55,21 @@ let detection () =
     printed other probe |> Assert.equal ["Some (Other) true"]
     printed (under [("CI", "1")]) probe |> Assert.equal ["Some (Other) true"]
     printed laptop probe |> Assert.equal ["None false"]
+
+// the CI's debug mode is read per CI, and adopted as the script's own level
+let debugMode () =
+    let probe = ["print $\"{Ci.isDebug ()}\""; "Ci.adoptDebug ()"; "print (Log.level ())"; "Log.debug \"detail\""]
+    let quiet = ["false"; "info"]
+    printed github probe |> Assert.equal quiet
+    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal ["true"; "debug"; "stderr: DEBUG detail"]
+    printed (under ["GITLAB_CI", "true"; "CI_DEBUG_TRACE", "true"]) probe |> Assert.equal ["true"; "debug"; "stderr: DEBUG detail"]
+    printed (under ["GITLAB_CI", "true"; "CI_DEBUG_TRACE", "false"]) probe |> Assert.equal quiet
+    // another CI's variable means nothing here, and a laptop has no debug mode
+    printed (under ["GITLAB_CI", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal quiet
+    printed (under [("RUNNER_DEBUG", "1")]) probe |> Assert.equal quiet
+    // a level already more detailed is left alone
+    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"; "WEIR_LOG", "trace"]) ["Ci.adoptDebug ()"; "print (Log.level ())"]
+    |> Assert.equal ["trace"]
 
 let annotations = <<<
     Ci.error "100% wrong\nsecond line"
@@ -198,6 +217,7 @@ let annotateTests () =
 
 [
     Test.case "the CI is told from its own variables" detection
+    Test.case "the CI's debug mode becomes the script's log level" debugMode
     Test.case "annotations are workflow commands on GitHub" annotationsOnGithub
     Test.case "annotations are plain stderr lines elsewhere" annotationsElsewhere
     Test.case "a group on GitHub closes even when its body raises" groupOnGithub

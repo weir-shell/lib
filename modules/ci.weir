@@ -1,4 +1,4 @@
-#weir 0.0.108
+#weir 0.0.109
 /// CI from a script, whichever CI runs it
 module Ci
 
@@ -52,6 +52,26 @@ let provider () =
 let isCi: unit -> bool
 
 let isCi () = provider () |> Option.isSome
+
+/// True when the run was asked for debug output: GitHub's "enable
+/// debug logging" on a re-run (`RUNNER_DEBUG=1`), GitLab's
+/// `CI_DEBUG_TRACE=true`.
+let isDebug: unit -> bool
+
+let isDebug () =
+    match provider () with
+    | Some GitHub -> Env.get "RUNNER_DEBUG" == Some "1"
+    | Some GitLab -> Env.get "CI_DEBUG_TRACE" == Some "true"
+    | _ -> false
+
+/// Turns the script's own debug logging on for the rest of the run
+/// when the CI is in debug mode, as `WEIR_LOG=debug` would have. A
+/// level already at debug or trace is left alone. Call it once, at the
+/// top of the script.
+let adoptDebug: unit -> unit
+
+let adoptDebug () =
+    if isDebug () && Log.level () <> "debug" && Log.level () <> "trace" then Log.setLevel "debug"
 
 /// The run's repository, commit, ref, event, run id and actor, where
 /// the CI is one this module knows. A variable the CI did not set is a
