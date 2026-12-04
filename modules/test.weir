@@ -1,9 +1,9 @@
-#weir 0.0.106
+#weir 0.0.108
 /// Minimal test framework
 module Test
 
 /// One named test, not yet run.
-type Case = { name: string; body: unit -> unit }
+pub type Case = { name: string; body: unit -> unit }
 
 /// A case's outcome: `failure` is None when it passed
 type Outcome = { name: string; failure: Option<Raised>; took: Duration }

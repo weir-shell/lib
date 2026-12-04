@@ -1,3 +1,4 @@
+#weir 0.0.108
 module SemVer
 
 // Semantic Versioning 2.0.0 (semver.org), precedence included. Pure:
@@ -6,7 +7,7 @@ module SemVer
 /// The prerelease. `Pre` carries the order key built by `parse` (not the
 /// text — `toString` decodes it); `Release` is no prerelease. Numbered so
 /// a prerelease sorts below its release.
-type Pre =
+pub type Pre =
     | [<Ord 1>] Pre of string
     | [<Ord 2>] Release
 
@@ -16,7 +17,7 @@ type Pre =
 /// differ only in build metadata have the same precedence — neither is
 /// `<` the other and `Seq.sort` keeps their input order — but they are
 /// not `==`: equality is whole-value.
-type SemVer = {
+pub type SemVer = {
     [<Ord 1>] major: int
     [<Ord 2>] minor: int
     [<Ord 3>] patch: int
