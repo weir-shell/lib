@@ -1,4 +1,4 @@
-#weir 0.0.106
+#weir 0.0.108
 module Github
 
 // GitHub Actions for a weir script: annotations, groups, step outputs,
@@ -7,7 +7,7 @@ module Github
 // script runs unchanged on a laptop.
 
 /// What the workflow run says of itself.
-type Context = {
+pub type Context = {
     [<Wire "GITHUB_REPOSITORY">] repository: string
     [<Wire "GITHUB_SHA">] sha: string
     [<Wire "GITHUB_REF">] ref: string
