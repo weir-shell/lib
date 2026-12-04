@@ -71,7 +71,10 @@ let isDebug () =
 let adoptDebug: unit -> unit
 
 let adoptDebug () =
-    if isDebug () && Log.level () <> "debug" && Log.level () <> "trace" then Log.setLevel "debug"
+    if isDebug () then
+        match Log.level () with
+        | Trace | Debug -> ()
+        | Info | Warn | Off -> Log.setLevel Debug
 
 /// The run's repository, commit, ref, event, run id and actor, where
 /// the CI is one this module knows. A variable the CI did not set is a

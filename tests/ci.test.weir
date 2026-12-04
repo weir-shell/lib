@@ -58,18 +58,18 @@ let detection () =
 
 // the CI's debug mode is read per CI, and adopted as the script's own level
 let debugMode () =
-    let probe = ["print $\"{Ci.isDebug ()}\""; "Ci.adoptDebug ()"; "print (Log.level ())"; "Log.debug \"detail\""]
-    let quiet = ["false"; "info"]
+    let probe = ["print $\"{Ci.isDebug ()}\""; "Ci.adoptDebug ()"; "print $\"{Log.level ()}\""; "Log.debug \"detail\""]
+    let quiet = ["false"; "Info"]
     printed github probe |> Assert.equal quiet
-    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal ["true"; "debug"; "stderr: DEBUG detail"]
-    printed (under ["GITLAB_CI", "true"; "CI_DEBUG_TRACE", "true"]) probe |> Assert.equal ["true"; "debug"; "stderr: DEBUG detail"]
+    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal ["true"; "Debug"; "stderr: DEBUG detail"]
+    printed (under ["GITLAB_CI", "true"; "CI_DEBUG_TRACE", "true"]) probe |> Assert.equal ["true"; "Debug"; "stderr: DEBUG detail"]
     printed (under ["GITLAB_CI", "true"; "CI_DEBUG_TRACE", "false"]) probe |> Assert.equal quiet
     // another CI's variable means nothing here, and a laptop has no debug mode
     printed (under ["GITLAB_CI", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal quiet
     printed (under [("RUNNER_DEBUG", "1")]) probe |> Assert.equal quiet
     // a level already more detailed is left alone
-    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"; "WEIR_LOG", "trace"]) ["Ci.adoptDebug ()"; "print (Log.level ())"]
-    |> Assert.equal ["trace"]
+    printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"; "WEIR_LOG", "trace"]) ["Ci.adoptDebug ()"; "print $\"{Log.level ()}\""]
+    |> Assert.equal ["Trace"]
 
 let annotations = <<<
     Ci.error "100% wrong\nsecond line"
