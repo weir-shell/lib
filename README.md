@@ -8,11 +8,11 @@ written in weir, tested and tagged.
 A module here is vendored into a project by its bare name:
 
 ```text
-weir add module semver
+weir module add semver
 ```
 
 That picks the module's latest release and is the same as
-`weir add module github.com/weir-shell/lib//modules/semver.weir@semver/v0.1.0 --as semver`
+`weir module add github.com/weir-shell/lib//modules/semver.weir@semver/v0.1.0 --as semver`
 — the short spelling is sugar; weir expands it and does what `add
 module` always does. The module lands in `.weir/modules/semver.weir`,
 the lock (`.weir/lock.json`) records the raw URL at the full commit
@@ -24,9 +24,9 @@ in `.weir/modules/<name>/`; the import is the same:
 import "weir:semver" as Semver
 ```
 
-`weir verify` and `weir restore` treat it like any other vendored
-module. `--as` renames it (`weir add module semver --as sv`), and
-`weir add module semver@v0.1.0` pins one release.
+`weir lock verify` and `weir lock restore` treat it like any other vendored
+module. `--as` renames it (`weir module add semver --as sv`), and
+`weir module add semver@v0.1.0` pins one release.
 
 This is not a package manager. There is no registry, no dependency
 resolution and no version ranges — a module is a file you review, pin
@@ -50,16 +50,19 @@ that changes `modules/<name>.weir` or its parts, and the tag is the
 version. A
 tag names one module; there are no repo-wide tags.
 
-- `weir add module semver` vendors the latest stable release — the
+- `weir module add semver` vendors the latest stable release — the
   highest `semver/v*` tag by semver precedence, read from the repo's
   own tag list; a prerelease (`semver/v1.0.0-rc.1`) is skipped unless
   no stable release exists. weir prints which one it picked.
-- `weir add module semver@v0.1.0` pins that release.
+- `weir module add semver@v0.1.0` pins that release.
+- `weir module available` lists every module here with its latest
+  release, and `weir module available semver` one module's releases.
 - The tag list filtered to a module is its changelog:
   [tags?q=semver/](https://github.com/weir-shell/lib/tags?q=semver/).
 
 Under `v0.x` a module may change shape between releases; a project
-moves by re-running `add` (bare for the latest, or with the new tag)
+moves with `weir module update` (a module added by bare name follows
+the latest release) or by re-running `add` with the new tag
 and reviewing the diff of the vendored file. There are no ranges and
 no branch to track.
 

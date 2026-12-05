@@ -1,4 +1,5 @@
 #weir 0.0.108
+/// GitHub Actions from a script
 module Github
 
 // GitHub Actions for a weir script: annotations, groups, step outputs,
