@@ -25,11 +25,10 @@ enforce, stated here so an author never discovers it at a user's
   manifest/MVS design (dev/plans/DESIGN-external-contracts.md in the
   weir repo, "customer three"). The runner checks every `import` line,
   so the refusal is here, not at the user's `add`.
-- **Exports are signatures.** `let name : <ty>` on its own line, then
-  the implementation as a plain `let name … = …`. Anything unsigned is
-  private to the module. Every signature carries a `///` doc on the
-  line above it — the signature is the doc's one home (hover and
-  completion read it there).
+- **Exports are `pub let`.** `pub let name (x: <ty>) : <ty> = …`, every
+  parameter and the result pinned. A plain `let` is private to the
+  module. Every `pub let` carries a `///` doc on the line above it
+  (hover and completion read it there).
 - **`let pure` where the body allows it**, so hover shows the
   `(pure)` badge. Effects where needed are fine — weir is
   effect-normal — and `weir check --can <name>.weir` shows them; that

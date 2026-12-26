@@ -1,4 +1,4 @@
-#weir 0.0.108
+#weir 0.0.117
 /// Semantic Versioning 2.0.0
 module SemVer
 
@@ -94,9 +94,7 @@ let pure core3 text =
 
 /// Parse a version; raises naming what is wrong — the part first (core,
 /// then prerelease, then build), then the identifier.
-let parse : string -> SemVer
-
-let pure parse s =
+pub let pure parse (s: string) : SemVer =
     if s == "" then fail "empty version"
     let (c, p, b) = parts s
     let (major, minor, patch) = core3 c
@@ -105,14 +103,10 @@ let pure parse s =
     { major = major; minor = minor; patch = patch; pre = pre; build = b }
 
 /// `parse` as an Option: `None` for anything `parse` refuses.
-let tryParse : string -> Option<SemVer>
-
-let pure tryParse s = parse s |> try
+pub let pure tryParse (s: string) : Option<SemVer> = parse s |> try
 
 /// Render `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`; `toString (parse s) == s`.
-let toString : SemVer -> string
-
-let pure toString v =
+pub let pure toString (v: SemVer) : string =
     let core = $"{v.major}.{v.minor}.{v.patch}"
     let tagged =
         match v.pre with
@@ -123,31 +117,21 @@ let pure toString v =
     | None -> tagged
 
 /// True when the version has a prerelease.
-let isPrerelease : SemVer -> bool
-
-let pure isPrerelease v =
+pub let pure isPrerelease (v: SemVer) : bool =
     match v.pre with
     | Pre _ -> true
     | Release -> false
 
 /// The release this version precedes or is: the prerelease and the
 /// build metadata dropped.
-let core : SemVer -> SemVer
-
-let pure core v = { v with pre = Release; build = None }
+pub let pure core (v: SemVer) : SemVer = { v with pre = Release; build = None }
 
 /// Next major: minor and patch reset, prerelease and build metadata
 /// dropped.
-let bumpMajor : SemVer -> SemVer
-
-let pure bumpMajor v = { major = v.major + 1; minor = 0; patch = 0; pre = Release; build = None }
+pub let pure bumpMajor (v: SemVer) : SemVer = { major = v.major + 1; minor = 0; patch = 0; pre = Release; build = None }
 
 /// Next minor: patch reset, prerelease and build metadata dropped.
-let bumpMinor : SemVer -> SemVer
-
-let pure bumpMinor v = { v with minor = v.minor + 1; patch = 0; pre = Release; build = None }
+pub let pure bumpMinor (v: SemVer) : SemVer = { v with minor = v.minor + 1; patch = 0; pre = Release; build = None }
 
 /// Next patch: prerelease and build metadata dropped.
-let bumpPatch : SemVer -> SemVer
-
-let pure bumpPatch v = { v with patch = v.patch + 1; pre = Release; build = None }
+pub let pure bumpPatch (v: SemVer) : SemVer = { v with patch = v.patch + 1; pre = Release; build = None }
