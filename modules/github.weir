@@ -1,4 +1,4 @@
-#weir 0.0.108
+#weir 0.0.117
 /// GitHub Actions from a script
 module Github
 
@@ -18,16 +18,12 @@ pub type Context = {
 }
 
 /// True inside a GitHub Actions job.
-let isActions: unit -> bool
-
-let isActions () = Env.get "GITHUB_ACTIONS" == Some "true"
+pub let isActions () : bool = Env.get "GITHUB_ACTIONS" == Some "true"
 
 /// The run's repository, commit, ref, event, run id and actor. None
 /// outside Actions; inside, a variable GitHub did not set is a raise
 /// naming it.
-let context: unit -> Option<Context>
-
-let context () = if isActions () then Some (Env.load Context) else None
+pub let context () : Option<Context> = if isActions () then Some (Env.load Context) else None
 
 // a workflow command's message: a line break would end the command
 let pure escaped text =
@@ -52,19 +48,13 @@ let annotate level message =
 
 /// An error annotation on the run (plain `error: …` on stderr outside
 /// Actions). It does not fail the script: raise or `exit` for that.
-let error: string -> unit
-
-let error = annotate "error"
+pub let error : string -> unit = annotate "error"
 
 /// A warning annotation.
-let warning: string -> unit
-
-let warning = annotate "warning"
+pub let warning : string -> unit = annotate "warning"
 
 /// A notice annotation.
-let notice: string -> unit
-
-let notice = annotate "notice"
+pub let notice : string -> unit = annotate "notice"
 
 // a path below the workspace as GitHub wants it: relative to the
 // repository, or the annotation is not attached to the file
@@ -83,24 +73,16 @@ let annotateAt level at message =
 /// An error annotation on a line of a file, shown in the pull request's
 /// diff. `at` is a `try located` failure's `at`, or any `RaisedAt` you
 /// build; a path under the workspace is made relative to it.
-let errorAt: RaisedAt -> string -> unit
-
-let errorAt = annotateAt "error"
+pub let errorAt : RaisedAt -> string -> unit = annotateAt "error"
 
 /// A warning annotation on a line of a file.
-let warningAt: RaisedAt -> string -> unit
-
-let warningAt = annotateAt "warning"
+pub let warningAt : RaisedAt -> string -> unit = annotateAt "warning"
 
 /// A notice annotation on a line of a file.
-let noticeAt: RaisedAt -> string -> unit
-
-let noticeAt = annotateAt "notice"
+pub let noticeAt : RaisedAt -> string -> unit = annotateAt "notice"
 
 /// Runs `body` inside a collapsible group of the job log.
-let group: string -> (unit -> 'a) -> 'a
-
-let group title body =
+pub let group (title: string) (body: (unit -> 'a)) : 'a =
     if isActions () then
         within
             print (command "group" [] title)
@@ -129,30 +111,20 @@ let appendTo variable lines =
 /// Sets a step output, read by later steps as
 /// `steps.<id>.outputs.<name>`. Nothing happens outside Actions. A
 /// name that is empty or holds `=`, `<<` or a line break is a raise.
-let output: string -> string -> unit
-
-let output name value = assignment name value |> appendTo ($GITHUB_OUTPUT |> try)
+pub let output (name: string) (value: string) : unit = assignment name value |> appendTo ($GITHUB_OUTPUT |> try)
 
 /// Sets an environment variable for the job's later steps. The name
 /// is held to the same rule as an output's.
-let exportEnv: string -> string -> unit
-
-let exportEnv name value = assignment name value |> appendTo ($GITHUB_ENV |> try)
+pub let exportEnv (name: string) (value: string) : unit = assignment name value |> appendTo ($GITHUB_ENV |> try)
 
 /// Adds a directory to PATH for the job's later steps.
-let addPath: string -> unit
-
-let addPath dir = [dir] |> appendTo ($GITHUB_PATH |> try)
+pub let addPath (dir: string) : unit = [dir] |> appendTo ($GITHUB_PATH |> try)
 
 /// Appends Markdown lines to the job summary page.
-let summary: seq<string> -> unit
-
-let summary lines = lines |> appendTo ($GITHUB_STEP_SUMMARY |> try)
+pub let summary (lines: seq<string>) : unit = lines |> appendTo ($GITHUB_STEP_SUMMARY |> try)
 
 /// Hides a secret's value in everything the job logs from here on.
-let mask: Secret -> unit
-
-let mask secret = if isActions () then print (command "add-mask" [] (Secret.reveal secret))
+pub let mask (secret: Secret) : unit = if isActions () then print (command "add-mask" [] (Secret.reveal secret))
 
 // one line of `weir test --json`: a case, a file's own result, or the
 // closing summary (every field the others lack is absent)
@@ -185,9 +157,7 @@ let pure failure l =
 /// Turns the lines of `weir test --json` into error annotations, one
 /// per failure, at the failing line when the test reported one.
 /// Returns the number of failures.
-let annotateTests: seq<string> -> int
-
-let annotateTests lines =
+pub let annotateTests (lines: seq<string>) : int =
     let failures =
         lines
         |> Seq.where Str.nonEmpty
