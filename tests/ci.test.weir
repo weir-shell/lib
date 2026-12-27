@@ -58,7 +58,11 @@ let detection () =
 
 // the CI's debug mode is read per CI, and adopted as the script's own level
 let debugMode () =
-    let probe = ["print $\"{Ci.isDebug ()}\""; "Ci.adoptDebug ()"; "print $\"{Log.level ()}\""; "Log.debug \"detail\""]
+    let probe = <<<
+        print $"{Ci.isDebug ()}"
+        Ci.adoptDebug ()
+        print $"{Log.level ()}"
+        Log.debug "detail"
     let quiet = ["false"; "Info"]
     printed github probe |> Assert.equal quiet
     printed (under ["GITHUB_ACTIONS", "true"; "RUNNER_DEBUG", "1"]) probe |> Assert.equal ["true"; "Debug"; "stderr: DEBUG detail"]
