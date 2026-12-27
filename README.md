@@ -66,7 +66,26 @@ the latest release) or by re-running `add` with the new tag
 and reviewing the diff of the vendored file. There are no ranges and
 no branch to track.
 
-A module names the weir release it needs; CI runs the latest release.
+## Which weir
+
+A module names the oldest weir it runs on in its first lines
+(`#weir 0.0.117`), and `weir module available` shows it beside each
+release. An older weir refuses the module at that line, so a bare
+`weir module add <name>` on an old weir says which weir the latest
+release needs; pick an older release from
+`weir module available <name>`.
+
+The rule for a release here:
+
+- **When a weir release removes something a module uses, the module
+  gets a new release the same day**, its `#weir` line moved to that
+  weir. The older tags stay, for the older weir. A project whose
+  vendored copy predates the removal sees an error inside the module
+  that names it and the repair: `weir module update <name>`.
+- **From weir 0.1.0**, a patch release of weir never needs a release
+  here, and weir announces a removal one release ahead, so the module
+  release that runs on both sides of it comes first.
+- CI runs every module against the latest weir release.
 
 ## Contributing
 
