@@ -58,7 +58,7 @@ let spec = [
     "1.0.0"
 ]
 let specOrder () =
-    let versions = spec |> Seq.map SemVer.parse |> Seq.freeze
+    let versions = spec |> Seq.map SemVer.parse
     let shuffled = [versions[7]; versions[2]; versions[5]; versions[0]; versions[6]; versions[1]; versions[4]; versions[3]]
     shuffled |> Seq.sort |> Seq.map SemVer.toString |> Assert.equal spec
     versions

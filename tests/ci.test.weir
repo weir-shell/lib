@@ -36,7 +36,7 @@ let printed env lines =
         within env env
             let r = weir $script | complete
             if r.exitCode <> 0 then fail (r.stderr |> Str.join "\n")
-            Seq.append r.stdout (r.stderr |> Seq.map (fun l -> $"stderr: {l}")) |> Seq.freeze
+            Seq.append r.stdout (r.stderr |> Seq.map (fun l -> $"stderr: {l}"))
 
 // what a script raises with
 let refused env lines =
@@ -131,13 +131,13 @@ let outputs () =
         let gh = Path.combine dir "gh"
         printed (under ["GITHUB_ACTIONS", "true"; "GITHUB_OUTPUT", gh]) ["Ci.output \"version\" \"1.2.3\""; "Ci.output \"notes\" \"one\\ntwo\""]
         |> Assert.equal []
-        let written = File.read gh |> Seq.freeze
+        let written = File.read gh
         Seq.head written |> Assert.equal "version=1.2.3"
         Assert.that "several lines take the delimiter form" (Seq.item 1 written |> Str.startsWith "notes<<weir_")
 
         let gl = Path.combine dir "gl.env"
         printed (under ["GITLAB_CI", "true"; "WEIR_CI_DOTENV", gl]) ["Ci.output \"version\" \" 1.2.3 \""] |> Assert.equal []
-        File.read gl |> Seq.freeze |> Assert.equal ["version=1.2.3"]
+        File.read gl |> Assert.equal ["version=1.2.3"]
 
         printed laptop ["Ci.output \"version\" \"1.2.3\""] |> Assert.equal []
 
@@ -156,7 +156,7 @@ let summaries () =
     within tmp dir
         let file = Path.combine dir "sum"
         printed (under ["GITHUB_ACTIONS", "true"; "GITHUB_STEP_SUMMARY", file]) ["Ci.summary [\"## Build\"; \"ok\"]"] |> Assert.equal []
-        File.read file |> Seq.freeze |> Assert.equal ["## Build"; "ok"]
+        File.read file |> Assert.equal ["## Build"; "ok"]
         printed gitlab ["Ci.summary [\"x\"]"] |> Assert.equal []
         printed laptop ["Ci.summary [\"x\"]"] |> Assert.equal []
 
