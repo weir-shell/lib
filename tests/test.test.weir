@@ -23,7 +23,7 @@ within tmp scratch
     let report = Path.combine scratch "report.jsonl"
     within env [Env.pair "WEIR_TEST_REPORT" report; Env.pair "WEIR_TEST_ONLY" "s"]
         cases |> Seq.where (fun c -> c.name <> "skipped") |> Test.run
-    let written = File.read report |> from jsonl Line |> Seq.freeze
+    let written = File.read report |> from jsonl Line
     expect "run ran the body" (File.exists ran) true
     // each case is one line of the report, in order
     expect "the report's names" (written |> Seq.map (fun l -> l.name) |> Str.join ",") "fails,passes"

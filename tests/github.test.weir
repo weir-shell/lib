@@ -14,7 +14,7 @@ let printed env lines =
         within env env
             let r = weir $script | complete
             if r.exitCode <> 0 then fail (r.stderr |> Str.join "\n")
-            Seq.append r.stdout (r.stderr |> Seq.map (fun l -> $"stderr: {l}")) |> Seq.freeze
+            Seq.append r.stdout (r.stderr |> Seq.map (fun l -> $"stderr: {l}"))
 
 let actions = [Env.pair "GITHUB_ACTIONS" "true"; Env.pair "GITHUB_WORKSPACE" "/work/repo"]
 let laptop = [Env.pair "GITHUB_ACTIONS" ""]
@@ -84,19 +84,19 @@ let files () =
 
             Github.output "version" "1.2.3"
             Github.output "notes" "one\ntwo"
-            let out = File.read (file "out") |> Seq.freeze
+            let out = File.read (file "out")
             Seq.head out |> Assert.equal "version=1.2.3"
             // a value of several lines rides the delimiter form
             let mark = out |> Seq.item 1 |> Str.replace "notes<<" ""
-            out |> Seq.skip 1 |> Seq.freeze |> Assert.equal [$"notes<<{mark}"; "one"; "two"; mark]
+            out |> Seq.skip 1 |> Assert.equal [$"notes<<{mark}"; "one"; "two"; mark]
             Assert.that "the delimiter starts with weir_" (Str.startsWith "weir_" mark)
 
             Github.exportEnv "STAGE" "prod"
-            File.read (file "env") |> Seq.freeze |> Assert.equal ["STAGE=prod"]
+            File.read (file "env") |> Assert.equal ["STAGE=prod"]
             Github.addPath "/opt/tool/bin"
-            File.read (file "path") |> Seq.freeze |> Assert.equal ["/opt/tool/bin"]
+            File.read (file "path") |> Assert.equal ["/opt/tool/bin"]
             Github.summary ["## Build"; "ok"]
-            File.read (file "sum") |> Seq.freeze |> Assert.equal ["## Build"; "ok"]
+            File.read (file "sum") |> Assert.equal ["## Build"; "ok"]
             Github.exportEnv "CR" "a\u{d}b"
             Assert.that "a carriage return rides the delimiter form" (File.read (file "env") |> Seq.item 1 |> Str.startsWith "CR<<weir_")
             for bad in [""; "A=B"; "A<<B"; "A\nB"] do
