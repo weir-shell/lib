@@ -29,7 +29,6 @@ let importsOf file =
         match l with
         | Regex @"^\s*import\s+""([^""]*)""" p -> Some (i + 1, p)
         | _ -> None)
-    |> Seq.freeze
 
 let climbs p = p |> Str.split "/" |> Seq.exists (fun seg -> seg == "..")
 
@@ -42,7 +41,7 @@ let partImportOk p =
     not (Str.startsWith "weir:" p) && not (Str.startsWith "/" p) && not (climbs p)
 
 let importVerdict ok why file =
-    let bad = importsOf file |> Seq.where (fun (_, p) -> not (ok p)) |> Seq.freeze
+    let bad = importsOf file |> Seq.where (fun (_, p) -> not (ok p))
 
     if Seq.isEmpty bad then
         None
@@ -57,12 +56,12 @@ let fileRows file =
 
 let testsOf n =
     let one = $"tests/{n}.test.weir"
-    let many = Path.glob $"tests/{n}/*.test.weir" |> Seq.freeze
-    if File.exists one then Seq.append [one] many |> Seq.freeze else many
+    let many = Path.glob $"tests/{n}/*.test.weir" |> Seq.toList
+    if File.exists one then Seq.append [one] many else many
 
 let moduleRows m =
     let n = Path.stem m
-    let parts = Path.glob $"modules/{n}/**/*.weir" |> Seq.freeze
+    let parts = Path.glob $"modules/{n}/**/*.weir" |> Seq.toList
 
     let contained =
         importVerdict
@@ -113,15 +112,14 @@ let testRows t =
 within cd root
     let ver = weir --version | line
     print $"weir {ver}"
-    let modules = Path.glob "modules/*.weir" |> Seq.freeze
-    let tests = Path.glob "tests/*.test.weir" |> Seq.append (Path.glob "tests/*/*.test.weir") |> Seq.freeze
-    let partDirs = Path.glob "modules/*/" |> Seq.freeze
+    let modules = Path.glob "modules/*.weir" |> Seq.toList
+    let tests = Path.glob "tests/*.test.weir" |> Seq.append (Path.glob "tests/*/*.test.weir") |> Seq.toList
+    let partDirs = Path.glob "modules/*/" |> Seq.toList
 
     let rows =
         (tests |> Seq.collect testRows)
         |> Seq.append (partDirs |> Seq.collect orphanParts)
         |> Seq.append (modules |> Seq.collect moduleRows)
-        |> Seq.freeze
 
     for (label, v) in rows do
         match v with
