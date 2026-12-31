@@ -1,4 +1,4 @@
-#weir 0.0.117
+#weir 0.0.121
 /// GitHub Actions from a script
 module Github
 
@@ -18,7 +18,7 @@ pub type Context = {
 }
 
 /// True inside a GitHub Actions job.
-pub let isActions () : bool = Env.get "GITHUB_ACTIONS" == Some "true"
+pub let isActions () : bool = Env.tryGet "GITHUB_ACTIONS" == Some "true"
 
 /// The run's repository, commit, ref, event, run id and actor. None
 /// outside Actions; inside, a variable GitHub did not set is a raise

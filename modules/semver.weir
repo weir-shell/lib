@@ -1,4 +1,4 @@
-#weir 0.0.117
+#weir 0.0.121
 /// Semantic Versioning 2.0.0
 module SemVer
 
@@ -61,7 +61,7 @@ let pure preText key =
 
 let pure coreNum what s =
     match s with
-    | Regex @"^0$|^[1-9][0-9]{0,17}$" () -> Str.toInt s
+    | Regex @"^0$|^[1-9][0-9]{0,17}$" () -> Int.parse s
     | Regex @"^[0-9]+$" () ->
         if Str.startsWith "0" s then fail $"{what} '{s}' has a leading zero"
         else fail $"{what} '{s}' is longer than {digits} digits"
