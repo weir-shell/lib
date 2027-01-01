@@ -34,7 +34,7 @@ let pure property text =
     escaped text |> Str.replace ":" "%3A" |> Str.replace "," "%2C"
 
 // the only place a workflow command is assembled
-let pure command name props message =
+let pure command name (props: list<string * string>) message =
     let head =
         if Seq.isEmpty props then
             name
