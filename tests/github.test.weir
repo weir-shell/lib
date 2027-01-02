@@ -135,7 +135,7 @@ let contextOnALaptop () =
 
 // in a real Actions job the variable is set and cannot be taken away
 let contextMissingAVariable () =
-    if Env.get "GITHUB_RUN_ID" |> Option.isNone then
+    if Env.tryGet "GITHUB_RUN_ID" |> Option.isNone then
         within env (Env.ofPairs ["GITHUB_ACTIONS", "true"; "GITHUB_REPOSITORY", "weir-shell/lib"; "GITHUB_SHA", ""; "GITHUB_REF", ""; "GITHUB_EVENT_NAME", ""; "GITHUB_ACTOR", ""])
             let message = Assert.raises (fun () -> Github.context ())
             Assert.that "the raise names GITHUB_RUN_ID" (Str.contains "GITHUB_RUN_ID" message)
